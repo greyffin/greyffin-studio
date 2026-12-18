@@ -1,0 +1,42 @@
+import type { Adapter } from "../types";
+import { higgsfield } from "./higgsfield";
+import {
+  byteplus,
+  fal,
+  gemini,
+  kieAdapter,
+  kling,
+  loopling,
+  luma,
+  magnific,
+  minimax,
+  openai,
+  openrouter,
+  replicate,
+  runware,
+  runway,
+  tein,
+  wavespeed,
+  xai,
+} from "./queue-apis";
+
+export const ADAPTERS: Record<string, Adapter> = {
+  fal,
+  replicate,
+  magnific,
+  kie: kieAdapter,
+  wavespeed,
+  openrouter,
+  loopling,
+  tein,
+  byteplus,
+  google: gemini,
+  openai,
+  xai,
+  runway,
+  minimax,
+  kling,
+  luma,
+  runware,
+  higgsfield,
+};

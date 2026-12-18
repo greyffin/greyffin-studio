@@ -1,0 +1,63 @@
+/*
+ * Design tokens for the studio. Everything lives on the .gs root element so the
+ * palette never leaks into the rest of the document. Loaded first (see app/page.tsx).
+ */
+
+.gs {
+  /* surfaces, darkest to lightest */
+  --ink-0: #070708;
+  --ink-rail: #0d0e0f;
+  --ink-1: #111214;
+  --ink-2: #15171a;
+  --ink-3: #1d2024;
+  --ink-4: #272b30;
+
+  /* hairlines */
+  --rule-1: rgb(255 255 255 / 0.055);
+  --rule-2: rgb(255 255 255 / 0.1);
+  --rule-3: rgb(255 255 255 / 0.16);
+
+  /* text, strongest to faintest */
+  --fg-1: #edefef;
+  --fg-2: #a8aeaf;
+  --fg-3: #878e90;
+  --fg-4: #7d8486;
+  --fg-mute: #5c6365;
+
+  /* lime accent and its tints */
+  --lime: #d1fe17;
+  --lime-hi: #ddfe51;
+  --lime-ink: #141a02;
+  --lime-a08: rgb(209 254 23 / 0.08);
+  --lime-a14: rgb(209 254 23 / 0.14);
+  --lime-a32: rgb(209 254 23 / 0.32);
+  --lime-glow: 0 0 0 1px rgb(209 254 23 / 0.35), 0 8px 28px -6px rgb(209 254 23 / 0.45);
+
+  /* errors */
+  --alert: #ff8d78;
+  --alert-wash: rgb(255 141 120 / 0.1);
+  --alert-rule: rgb(255 141 120 / 0.28);
+
+  /* dark plates laid over media */
+  --scrim: rgb(6 9 8 / 0.7);
+  --scrim-fg: rgb(246 250 248 / 0.9);
+
+  /* frosted panels */
+  --frost: linear-gradient(rgb(30 33 37 / 0.78), rgb(17 19 22 / 0.82));
+  --frost-dense: linear-gradient(rgb(34 37 42 / 0.9), rgb(18 20 23 / 0.94));
+  --frost-blur: saturate(160%) blur(22px);
+  --rim: inset 0 1px 0 rgb(255 255 255 / 0.07), inset 0 0 0 1px rgb(255 255 255 / 0.045);
+  --top-sheen: inset 0 1px 0 rgb(255 255 255 / 0.06);
+
+  /* elevation */
+  --lift-1: 0 1px 2px rgb(0 0 0 / 0.45);
+  --lift-2: 0 2px 6px rgb(0 0 0 / 0.35), 0 18px 48px -8px rgb(0 0 0 / 0.6);
+  --lift-3: 0 10px 30px rgb(0 0 0 / 0.45), 0 40px 110px -10px rgb(0 0 0 / 0.7);
+
+  /* motion */
+  --curve: cubic-bezier(0.2, 0, 0, 1);
+  --curve-glide: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* --font-gs-inter comes from next/font in app/page.tsx */
+  --ui-face: var(--font-gs-inter), ui-sans-serif, system-ui, sans-serif;
+}

@@ -1,0 +1,179 @@
+/*
+ * Providers dialog: searchable provider list whose rows unfold into an API-key form,
+ * and the logo tile shared with the composer's provider menu.
+ * Loaded after assets.css; the dialog frame itself (.gs-dialog-panel, backdrop) is in base.css.
+ */
+
+.gs-vendors {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 640px;
+  max-width: calc(100vw - 24px);
+  max-height: min(760px, calc(100dvh - 48px));
+  padding: 22px 22px 16px;
+}
+.gs-vendors-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.gs-vendors-title { font-size: 16px; font-weight: 620; letter-spacing: -0.02em; }
+.gs-vendors-intro { margin: 6px 0 0; color: var(--fg-3); font-size: 12.5px; line-height: 1.45; }
+
+.gs-vendors-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: var(--fg-3);
+  background: rgb(0 0 0 / 28%);
+  box-shadow: inset 0 0 0 1px var(--rule-2);
+}
+.gs-vendors-search:focus-within { box-shadow: inset 0 0 0 1px rgb(209 254 23 / 45%); }
+.gs-vendors-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: var(--fg-1);
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+}
+/* the whole search box lights up instead */
+.gs-vendors-search input:focus-visible { outline: none; box-shadow: none; }
+
+.gs-vendors-list { flex: 1; min-height: 0; margin: 0 -6px; padding: 0 6px 4px; overflow-y: auto; }
+.gs-vendors-group {
+  padding: 12px 4px 8px;
+  color: var(--fg-4);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.gs-vendors-none { padding: 28px 4px; color: var(--fg-3); font-size: 13px; text-align: center; }
+
+/* ── one provider ────────────────────────────────────────── */
+
+.gs-vendor {
+  margin-bottom: 6px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 2.5%);
+  box-shadow: inset 0 0 0 1px var(--rule-1);
+  transition: background 200ms ease, box-shadow 200ms ease;
+}
+.gs-vendor:hover { background: rgb(255 255 255 / 4.5%); }
+.gs-vendor[data-open="true"] { background: rgb(255 255 255 / 5%); box-shadow: inset 0 0 0 1px var(--rule-2); }
+.gs-vendor[data-connected="true"] { box-shadow: inset 0 0 0 1px rgb(209 254 23 / 18%); }
+
+.gs-vendor-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+}
+.gs-vendor-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.gs-vendor-name { font-size: 14px; font-weight: 620; letter-spacing: -0.01em; }
+.gs-vendor-sub { overflow: hidden; color: var(--fg-3); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
+
+.gs-vendor-status {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  color: var(--fg-2);
+  background: var(--frost);
+  box-shadow: var(--rim);
+  font-size: 12px;
+  font-weight: 600;
+}
+/* connected: the masked key, in mono */
+.gs-vendor-status[data-on] { color: var(--lime); font-family: var(--mono, ui-monospace, monospace); font-size: 11.5px; }
+
+/* logo tile; size and corner radius come inline from ProviderLogo */
+.gs-vendor-logo {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 10px;
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 18%), 0 4px 12px -6px rgb(0 0 0 / 80%);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.gs-vendor-logo--img { overflow: hidden; box-shadow: 0 0 0 1px rgb(255 255 255 / 8%), 0 4px 12px -6px rgb(0 0 0 / 80%); }
+.gs-vendor-logo--img img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; }
+.gs-vendor-logo--img[data-tile="light"] { background: #f4f5f2; }
+.gs-vendor-logo--img[data-tile="dark"] { background: #0c0d0e; }
+.gs-vendor-logo--img:not([data-tile="fill"]) img { width: 64%; height: 64%; object-fit: contain; }
+
+/* ── key form ────────────────────────────────────────────── */
+
+.gs-vendor-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px 14px 14px;
+  padding-left: 58px;
+  animation: gs-rise 220ms var(--curve) both;
+}
+.gs-vendor-links { display: flex; flex-wrap: wrap; gap: 16px; }
+.gs-vendor-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--lime);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.gs-vendor-links a:hover { text-decoration: underline; }
+
+.gs-vendor-models { display: flex; flex-wrap: wrap; gap: 5px; }
+.gs-vendor-models span {
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: var(--fg-3);
+  background: rgb(255 255 255 / 4%);
+  box-shadow: inset 0 0 0 1px var(--rule-1);
+  font-size: 11px;
+}
+
+.gs-vendor-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.gs-vendor-drop {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--fg-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background 150ms ease, color 150ms ease;
+}
+.gs-vendor-drop:hover { color: var(--fg-1); background: var(--ink-3); }
+.gs-vendor-drop:active { transform: scale(0.97); }
+.gs-vendor-save {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  color: var(--lime-ink);
+  background: var(--lime);
+  font-size: 13px;
+  font-weight: 600;
+}
+.gs-vendor-save:hover:not(:disabled) { filter: brightness(1.05); }
+.gs-vendor-save:disabled { opacity: 0.45; }
+
+@media (width <= 560px) {
+  .gs-vendor-form { padding-left: 14px; }
+  .gs-vendor-status { padding: 5px 8px; }
+}

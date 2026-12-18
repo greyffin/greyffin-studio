@@ -1,0 +1,123 @@
+import { getModel, parseSettings } from "./catalog";
+import type { GenerationPlane, MediaItem, MediaRole } from "./catalog/types";
+import { keepResult, readAny } from "./files";
+import { backgroundState, decodeJob, encodeJob, keptResults } from "./jobs";
+import { credentialsFor, readKeyRing } from "./keys";
+import { ADAPTERS } from "./providers/adapters";
+import { providerMeta } from "./providers/meta";
+import type { Blob, Ctx, InputFile, JobInput, JobUpdate } from "./providers/types";
+import { effectiveModel, routeFor } from "./routing";
+import type { GenerationStatus } from "./status";
+
+function adapterFor(providerId: string) {
+  const adapter = ADAPTERS[providerId];
+  const meta = providerMeta(providerId);
+  if (!adapter || !meta) throw new Error(`Unknown provider: ${providerId}`);
+  return { adapter, meta };
+}
+
+async function hostPublicly(file: Blob, preferred: string): Promise<string> {
+  const ring = await readKeyRing();
+  const order = [preferred, ...Object.keys(ring).filter((id) => id !== preferred)];
+  for (const id of order) {
+    const adapter = ADAPTERS[id];
+    const creds = ring[id];
+    if (!adapter?.upload || !creds) continue;
+    try {
+      return await adapter.upload({ creds }, file);
+    } catch {
+      continue;
+    }
+  }
+  throw new Error(
+    "this provider only reads files from a public link. Connect fal or Replicate too (the studio uses them to host uploads), or use a model on another provider",
+  );
+}
+
+function inputFile(url: string, providerId: string): InputFile {
+  let cached: Promise<Blob> | null = null;
+  const read = () => (cached ??= readAny(url));
+  return {
+    url,
+    read,
+    async base64() {
+      return (await read()).bytes.toString("base64");
+    },
+    async dataUri() {
+      const blob = await read();
+      return `data:${blob.mime};base64,${blob.bytes.toString("base64")}`;
+    },
+    async publicUrl() {
+      if (/^https?:\/\//.test(url)) return url;
+      return hostPublicly(await read(), providerId);
+    },
+  };
+}
+
+function pick(plane: GenerationPlane, role: MediaRole, max: number | undefined, providerId: string): InputFile[] {
+  const items: MediaItem[] = plane.media?.[role] ?? [];
+  return items.slice(0, max ?? 0).map((item) => inputFile(item.url, providerId));
+}
+
+export async function submit(plane: GenerationPlane): Promise<string> {
+  const providerId = plane.provider;
+  if (!providerId) throw new Error("Choose a provider for this model");
+  const { adapter, meta } = adapterFor(providerId);
+  const route = routeFor(providerId, plane.model);
+  if (!route) throw new Error(`${meta.name} does not offer this model`);
+  const model = effectiveModel(getModel(plane.model), providerId);
+  const creds = await credentialsFor(providerId);
+  const job: JobInput = {
+    model,
+    route,
+    prompt: String(plane.prompt?.text ?? "").trim(),
+    start: pick(plane, "start", model.roles.start, providerId)[0],
+    end: pick(plane, "end", model.roles.end, providerId)[0],
+    references: pick(plane, "reference", model.roles.reference, providerId),
+    videos: pick(plane, "video", model.roles.video, providerId),
+    audios: pick(plane, "audio", model.roles.audio, providerId),
+    settings: parseSettings(model, plane.settings ?? {}),
+  };
+  const ref = await adapter.submit({ creds }, job);
+  return encodeJob({ p: providerId, r: ref });
+}
+
+function failureFrom(update: JobUpdate): string | undefined {
+  if (update.state === "completed") return undefined;
+  return update.error;
+}
+
+export async function status(requestId: string): Promise<GenerationStatus> {
+  const token = decodeJob(requestId);
+  if (!token) {
+    return { status: "failed", requestId, error: "this run was made by an older version of the studio" };
+  }
+  const kept = keptResults.get(requestId);
+  if (kept) return toStatus(requestId, kept, token.p);
+
+  const { adapter } = adapterFor(token.p);
+  const ctx: Ctx = { creds: await credentialsFor(token.p) };
+  const update = backgroundState(token.r) ?? (await adapter.poll(ctx, token.r));
+  if (update.state !== "completed") {
+    return { status: update.state, requestId, error: failureFrom(update) };
+  }
+  const outputs = update.outputs ?? [];
+  if (outputs.length === 0) {
+    return { status: "failed", requestId, error: "the provider finished but sent no file back" };
+  }
+  const auth = adapter.outputHeaders?.(ctx);
+  const local = await Promise.all(
+    outputs.map((output) =>
+      keepResult(output.url, { headers: output.headers ?? auth, kind: output.kind }).catch(() => output.url),
+    ),
+  );
+  keptResults.set(requestId, local);
+  return toStatus(requestId, local, token.p, outputs[0]?.kind);
+}
+
+function toStatus(requestId: string, urls: string[], _provider: string, kind?: string): GenerationStatus {
+  const isVideo = kind ? kind === "video" : urls.some((url) => /\.(mp4|mov|webm)(\?|$)/i.test(url));
+  return isVideo
+    ? { status: "completed", requestId, video: { url: urls[0]! } }
+    : { status: "completed", requestId, images: urls.map((url) => ({ url })) };
+}

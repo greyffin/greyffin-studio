@@ -1,0 +1,323 @@
+/*
+ * Popovers that open above the composer: setting lists and sliders, the provider menu and the
+ * model picker, plus the small form pieces they share. The asset picker lives in assets.css.
+ * Loaded after dock.css; see page.tsx for the import order.
+ */
+
+/* ── popover shell ───────────────────────────────────────── */
+
+/* the composer measures the trigger and sets --gs-float-x / --gs-float-y on .gs-dock-inner */
+.gs-float {
+  position: absolute;
+  bottom: var(--gs-float-y, calc(100% + 10px));
+  left: var(--gs-float-x, 0px);
+  z-index: 30;
+  border: 0;
+  border-radius: 18px;
+  background: var(--frost-dense);
+  box-shadow: var(--lift-3), var(--rim);
+  transform-origin: 0 100%;
+  animation: gs-pop 220ms var(--curve);
+  -webkit-backdrop-filter: var(--frost-blur);
+  backdrop-filter: var(--frost-blur);
+}
+
+.gs-float-label {
+  color: var(--fg-3);
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* close button in the picker headers: a little smaller than a standard icon button */
+.gs-float-close { position: relative; flex-shrink: 0; width: 30px; height: 30px; }
+.gs-float-close::after { content: ""; position: absolute; inset: -5px; }
+
+/* numeric setting: label, readout and a slider */
+.gs-float--range {
+  width: min(268px, 100%);
+  max-height: min(420px, 50vh);
+  padding: 14px;
+  overflow-y: auto;
+}
+
+/* enum setting: a scrolling pick list */
+.gs-float--choices {
+  display: flex;
+  flex-direction: column;
+  width: min(216px, 100%);
+  max-height: min(452px, 56vh);
+  padding: 12px 9px 9px;
+  overflow: hidden;
+}
+.gs-float--choices .gs-form-field { min-height: 0; }
+.gs-float--choices .gs-form-label { padding-left: 9px; }
+
+/* ── provider menu ───────────────────────────────────────── */
+
+.gs-float--via {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  width: min(240px, 100%);
+  padding: 12px 10px 10px;
+}
+.gs-float--via .gs-float-label { padding-left: 8px; }
+
+.gs-via-opt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--fg-1);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 560;
+  text-align: left;
+}
+.gs-via-opt:hover { background: rgb(255 255 255 / 6%); }
+.gs-via-opt[data-off] { color: var(--fg-3); }
+.gs-via-opt-name { flex: 1; min-width: 0; }
+.gs-via-opt-tick { display: flex; color: var(--lime); }
+.gs-via-opt-cta { color: var(--lime); font-size: 11.5px; font-weight: 600; }
+.gs-via-none { padding: 10px 8px; color: var(--fg-3); font-size: 12.5px; }
+
+/* ── form pieces ─────────────────────────────────────────── */
+
+.gs-form-field { display: flex; flex-direction: column; gap: 8px; }
+.gs-form-field-head { display: flex; align-items: baseline; justify-content: space-between; }
+.gs-form-label { color: var(--fg-2); font-size: 12.5px; font-weight: 550; }
+.gs-form-readout { color: var(--fg-1); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+
+.gs-choices {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.gs-choice {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 9px;
+  border-radius: 10px;
+  color: var(--fg-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  transition: background 130ms ease, color 130ms ease;
+}
+.gs-choice:hover { color: var(--fg-1); background: var(--ink-3); }
+/* keep the focus ring inside the scrolling list */
+.gs-choice:focus-visible { border-radius: 8px; outline-offset: -2px; }
+.gs-choice[aria-pressed="true"] { color: var(--lime); background: var(--lime-a08); }
+.gs-choice[aria-pressed="true"]:hover { background: var(--lime-a14); }
+.gs-choice-text { flex: 1; min-width: 0; }
+.gs-choice-tick { display: flex; flex-shrink: 0; }
+
+.gs-choice-shape {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+.gs-choice-frame { border: 1.3px solid currentColor; border-radius: 2px; opacity: 0.55; }
+.gs-choice-frame[data-auto] { width: 13px; height: 9px; border-style: dashed; }
+.gs-choice:hover .gs-choice-frame,
+.gs-choice[aria-pressed="true"] .gs-choice-frame { opacity: 1; }
+
+/* slider: a thin track filled up to --gs-range-fill, with a light round thumb */
+.gs-range {
+  --range-track: var(--ink-3);
+  --range-thumb: #f2f6f5;
+  --range-lift: 0 1px 4px rgb(0 0 0 / 50%);
+  width: 100%;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.gs-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(var(--lime), var(--lime)) 0 / var(--gs-range-fill, 50%) 100% no-repeat,
+    var(--range-track);
+}
+.gs-range::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--range-thumb);
+  box-shadow: var(--range-lift);
+  transition: transform 150ms var(--curve);
+  -webkit-appearance: none;
+}
+.gs-range::-webkit-slider-thumb:hover { transform: scale(1.15); }
+.gs-range::-moz-range-track { height: 4px; border-radius: 4px; background: var(--range-track); }
+.gs-range::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--lime); }
+.gs-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: none;
+  border-radius: 50%;
+  background: var(--range-thumb);
+  box-shadow: var(--range-lift);
+}
+
+.gs-textfield {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 11px;
+  border: 1px solid var(--rule-1);
+  border-radius: 12px;
+  outline: none;
+  background: rgb(0 0 0 / 30%);
+  font-size: 12.5px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.gs-textfield:hover { border-color: var(--rule-2); }
+.gs-textfield:focus { border-color: var(--lime-a32); box-shadow: 0 0 0 3px var(--lime-a08); }
+.gs-textfield:focus-visible { outline: none; }
+
+/* ── empty state (model search, asset shelves) ───────────── */
+
+.gs-blank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: auto 0;
+  padding: 30px 20px 26px;
+  text-align: center;
+}
+.gs-blank-ic {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--rule-1);
+  border-radius: 9px;
+  color: var(--fg-3);
+  background: var(--ink-2);
+  box-shadow: var(--top-sheen);
+}
+.gs-blank-title { color: var(--fg-1); font-size: 12.5px; font-weight: 600; }
+.gs-blank-hint {
+  max-width: 40ch;
+  color: var(--fg-3);
+  font-size: 11.5px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.gs-blank .gs-btn-solid { height: 30px; margin-top: 3px; }
+
+/* ── model picker ────────────────────────────────────────── */
+
+/* grows with the catalog (header ≈ 95px, row ≈ 56px) up to the viewport cap */
+.gs-float--models {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  height: min(60vh, 520px, calc(95px + var(--gs-models-rows, 99) * 56px));
+  overflow: hidden;
+}
+.gs-models-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  padding-left: 16px;
+  border-bottom: 1px solid var(--rule-1);
+}
+.gs-models-search-ic { display: flex; flex-shrink: 0; color: var(--fg-3); }
+.gs-models-query {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  color: var(--fg-1);
+  background: transparent;
+  font-size: 14px;
+}
+.gs-models-query::placeholder { color: var(--fg-3); }
+.gs-models-query:focus-visible { outline: none; }
+
+.gs-models-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 6px;
+  overflow-y: auto;
+}
+.gs-models-count { padding: 9px 10px 5px; }
+
+.gs-model {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #0000;
+  border-radius: 10px;
+  text-align: left;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.gs-model:hover { background: var(--ink-3); }
+.gs-model[aria-current] { border-color: var(--rule-2); background: var(--ink-3); }
+.gs-model-info { flex: 1; min-width: 0; }
+.gs-model-name,
+.gs-model-desc { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gs-model-name { font-size: 13px; font-weight: 600; letter-spacing: -0.005em; }
+.gs-model-desc { padding-top: 2px; color: var(--fg-3); font-size: 11.5px; }
+.gs-model-hosts {
+  overflow: hidden;
+  color: var(--lime);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0.85;
+}
+.gs-model[data-off] .gs-model-name { color: var(--fg-2); }
+.gs-model[data-off] .gs-model-hosts { color: var(--fg-4); }
+.gs-model-tick { display: flex; flex-shrink: 0; justify-content: center; width: 16px; color: var(--lime); }
+
+/* maker logo tile (composer model knob, model list, gallery and viewer captions) */
+.gs-maker {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  color: #fff;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 8%);
+}
+.gs-maker img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; }
+.gs-maker[data-tile="light"] { background: #f4f5f2; }
+.gs-maker[data-tile="dark"] { background: #0c0d0e; }
+.gs-maker:not([data-tile="fill"]) img { width: 66%; height: 66%; object-fit: contain; }
+.gs-maker--lg { box-shadow: 0 0 0 1px rgb(255 255 255 / 8%), 0 6px 14px -8px rgb(0 0 0 / 90%); }
+
+/* ── small screens ───────────────────────────────────────── */
+
+@media (width <= 640px) {
+  /* popovers span the composer's width */
+  .gs-float { left: 0; right: 0; }
+  .gs-choice { height: 40px; }
+}

@@ -1,0 +1,444 @@
+/*
+ * Prompt dock: the floating composer pinned to the bottom of the studio, with its attached-input
+ * thumbnails, setting knobs, takes stepper, generate button and error banner.
+ * Loaded right after base.css (before shell.css); see page.tsx for the import order.
+ */
+
+/* ── error banner (also used inside the providers dialog) ── */
+
+.gs-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding: 10px;
+  padding-left: 13px;
+  border: 1px solid var(--alert-rule);
+  border-radius: 14px;
+  background: var(--alert-wash);
+  animation: gs-rise 220ms var(--curve);
+}
+.gs-dock-inner .gs-error {
+  background: linear-gradient(var(--alert-wash), var(--alert-wash)), var(--scrim);
+  backdrop-filter: blur(24px) saturate(1.15);
+  box-shadow: var(--lift-2);
+}
+.gs-error-ic { display: flex; flex-shrink: 0; color: var(--alert); }
+.gs-error-msg { flex: 1; min-width: 0; color: var(--fg-1); font-size: 12.5px; line-height: 1.5; }
+
+/* ── attached inputs, above the prompt ───────────────────── */
+
+.gs-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 13px;
+  margin: 0;
+  padding: 14px 12px 0;
+  list-style: none;
+}
+.gs-inputs-item { position: relative; animation: gs-pop 200ms var(--curve); }
+.gs-inputs-tile {
+  position: relative;
+  display: block;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--ink-1);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%), var(--lift-1);
+}
+.gs-inputs-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gs-inputs-ic {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 10px;
+  color: var(--fg-3);
+}
+.gs-inputs-tag {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 10px 4px 4px;
+  color: #edf2f0;
+  background: linear-gradient(180deg, transparent, rgb(0 0 0 / 74%));
+  font-size: 8.5px;
+  letter-spacing: 0.1em;
+  text-align: center;
+}
+.gs-inputs-x {
+  --x-ring: var(--rule-2);
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--fg-2);
+  background: var(--ink-4);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 55%), inset 0 0 0 1px var(--x-ring);
+  transition: background 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 150ms var(--curve);
+}
+/* bigger hit area than the visible dot */
+.gs-inputs-x::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
+.gs-inputs-x:hover { --x-ring: var(--alert-rule); color: var(--alert); background: var(--alert-wash); }
+.gs-inputs-x:active { transform: scale(0.96); }
+
+/* ── dock frame ──────────────────────────────────────────── */
+
+.gs-dock {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 30;
+  padding: 34px 20px 22px;
+  background: linear-gradient(180deg, transparent, rgb(7 7 8 / 75%) 45%, rgb(7 7 8 / 92%));
+  pointer-events: none;
+}
+.gs-dock-inner {
+  position: relative;
+  max-width: 980px;
+  margin: 0 auto;
+  pointer-events: auto;
+  animation: gs-rise 350ms var(--curve) 60ms backwards;
+}
+/* soft accent glow under the composer */
+.gs-dock-inner::before {
+  content: "";
+  position: absolute;
+  inset: 20% 10% -18%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(209 254 23 / 9%), transparent);
+  filter: blur(20px);
+  pointer-events: none;
+}
+
+/* composer and selection bar share one grid cell and cross-fade */
+.gs-dock-stage { display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; }
+.gs-dock-stage > * { grid-area: 1 / 1; }
+
+.gs-promptbox {
+  --knob-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  border-radius: 26px;
+  background: var(--frost-dense);
+  box-shadow: var(--lift-3), var(--rim);
+  transition: border-color 200ms var(--curve), box-shadow 200ms var(--curve), opacity 180ms var(--curve),
+    translate 340ms var(--curve-glide), scale 340ms var(--curve-glide);
+  -webkit-backdrop-filter: var(--frost-blur);
+  backdrop-filter: var(--frost-blur);
+}
+.gs-promptbox:has(.gs-promptbox-input:focus) {
+  border-color: var(--lime-a32);
+  box-shadow: var(--lift-3), inset 0 1px 0 rgb(255 255 255 / 8%), inset 0 0 0 1px rgb(209 254 23 / 28%),
+    0 0 0 4px rgb(209 254 23 / 6%);
+}
+
+/* while gallery cards are picked the composer steps aside for the selection bar */
+.gs-dock[data-selecting="true"] .gs-promptbox {
+  opacity: 0;
+  translate: 0 10px;
+  scale: 0.97;
+  pointer-events: none;
+}
+.gs-dock[data-selecting="true"] .gs-dock-inner { pointer-events: none; }
+.gs-dock[data-selecting="true"] :is(.gs-toast, .gs-error) { pointer-events: auto; }
+
+/* ── prompt line ─────────────────────────────────────────── */
+
+.gs-promptbox-top { display: flex; align-items: flex-start; gap: 10px; padding: 14px 14px 4px; }
+.gs-promptbox-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  max-height: 168px;
+  padding-block: 9px 8px;
+  padding-inline: 4px 8px;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 16px;
+  line-height: 1.55;
+  resize: none;
+}
+.gs-promptbox-input:focus-visible { outline: none; }
+.gs-promptbox-input::placeholder { color: #6d7477; }
+
+.gs-add-input {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  margin-top: 3px;
+  border: 1px solid var(--rule-2);
+  border-radius: 12px;
+  color: var(--fg-2);
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms var(--curve);
+}
+.gs-add-input:hover:not(:disabled),
+.gs-add-input[aria-expanded="true"] { color: var(--fg-1); background: var(--ink-3); }
+.gs-add-input:active:not(:disabled) { transform: scale(0.96); }
+.gs-add-input:disabled { color: var(--fg-mute); border-color: var(--rule-1); }
+
+/* ── controls line ───────────────────────────────────────── */
+
+.gs-promptbox-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 14px 14px;
+}
+.gs-promptbox-opts {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* a knob is any pill in the controls line: model, provider, settings */
+.gs-knob {
+  --knob-fill: rgb(255 255 255 / 4.5%);
+  --knob-ring: inset 0 0 0 1px rgb(255 255 255 / 6%);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--knob-radius);
+  color: var(--fg-2);
+  background: var(--knob-fill);
+  box-shadow: var(--knob-ring);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms var(--curve);
+}
+.gs-knob:hover {
+  color: var(--fg-1);
+  background: rgb(255 255 255 / 8%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%);
+}
+.gs-knob:active { transform: scale(0.96); }
+.gs-knob[aria-expanded="true"] {
+  border-color: var(--lime-a32);
+  color: var(--fg-1);
+  background: rgb(255 255 255 / 9%);
+  box-shadow: inset 0 0 0 1px rgb(209 254 23 / 35%);
+}
+.gs-knob--toggle[aria-pressed="true"] {
+  border-color: var(--lime-a32);
+  color: var(--lime);
+  background: rgb(209 254 23 / 10%);
+  box-shadow: inset 0 0 0 1px rgb(209 254 23 / 40%);
+}
+.gs-knob--model {
+  color: var(--fg-1);
+  background: linear-gradient(180deg, rgb(255 255 255 / 10%), rgb(255 255 255 / 5%));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%), inset 0 0 0 1px rgb(255 255 255 / 7%),
+    0 4px 12px -6px rgb(0 0 0 / 80%);
+  font-weight: 600;
+}
+.gs-knob--model:hover { background: var(--ink-4); }
+
+.gs-knob-ic {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  color: var(--fg-3);
+  transition: color 150ms ease;
+}
+.gs-knob:hover .gs-knob-ic,
+.gs-knob[aria-expanded="true"] .gs-knob-ic { color: var(--fg-2); }
+.gs-knob--toggle[aria-pressed="true"] .gs-knob-ic { color: inherit; }
+
+.gs-knob-text { overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.gs-knob-title {
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* aspect-ratio knob: a frame drawn in the chosen proportions */
+.gs-knob-ratio {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+}
+.gs-knob-ratio-box { border: 1.3px solid currentColor; border-radius: 2px; opacity: 0.7; }
+.gs-knob-ratio-box[data-auto] { width: 13px; height: 9px; border-style: dashed; opacity: 0.6; }
+
+.gs-chevron { color: var(--fg-3); transition: transform 200ms var(--curve); }
+[aria-expanded="true"] > .gs-chevron { transform: rotate(180deg); }
+
+/* provider knob: quiet label, accent outline while no provider is connected */
+.gs-knob--via .gs-knob-text { color: var(--fg-2); font-weight: 560; }
+.gs-knob--via[data-missing="true"] { box-shadow: inset 0 0 0 1px rgb(209 254 23 / 40%); }
+.gs-knob--via[data-missing="true"] .gs-knob-text { color: var(--lime); }
+
+/* ── takes stepper ───────────────────────────────────────── */
+
+.gs-takes {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  height: 38px;
+  padding: 0 5px;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--knob-radius);
+  color: var(--fg-2);
+  transition: background 150ms ease;
+}
+.gs-takes:hover { background: var(--ink-3); }
+.gs-takes-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  color: var(--fg-3);
+  transition: background 120ms ease, color 120ms ease, transform 120ms var(--curve);
+}
+.gs-takes-btn:hover:not(:disabled) { color: var(--fg-1); background: var(--ink-4); }
+.gs-takes-btn:active:not(:disabled) { transform: scale(0.9); }
+.gs-takes-btn:disabled { color: var(--fg-mute); }
+.gs-takes-num {
+  min-width: 30px;
+  color: var(--fg-1);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.gs-takes-of { color: var(--fg-3); font-weight: 500; }
+
+/* ── generate ────────────────────────────────────────────── */
+
+.gs-go-slot { display: flex; flex-shrink: 0; margin-left: auto; }
+.gs-go {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 12px;
+  color: var(--lime-ink);
+  background: linear-gradient(180deg, #e8ff7a, var(--lime) 55%, #b9e000);
+  box-shadow: var(--lime-glow), inset 0 1px 0 rgb(255 255 255 / 55%);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  transition: filter 150ms ease, background 200ms ease, color 200ms ease, box-shadow 200ms ease,
+    transform 150ms var(--curve);
+}
+.gs-go:hover:not(:disabled) {
+  filter: none;
+  box-shadow: 0 0 0 1px rgb(209 254 23 / 50%), 0 10px 34px -6px rgb(209 254 23 / 60%),
+    inset 0 1px 0 rgb(255 255 255 / 60%);
+  transform: translateY(-1px);
+}
+.gs-go:active:not(:disabled) { transform: scale(0.96); }
+.gs-go:disabled {
+  color: #6a7174;
+  background: rgb(255 255 255 / 5%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 7%);
+}
+/* a run is in flight (the button stays disabled until the prompt changes) */
+.gs-go[data-busy="true"]:disabled {
+  color: var(--lime);
+  background: var(--lime-a14);
+  box-shadow: inset 0 0 0 1px var(--lime-a32);
+}
+.gs-go-arrow { display: none; align-items: center; }
+.gs-go-text { position: relative; }
+.gs-go-keys {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  color: inherit;
+  background: rgb(0 0 0 / 16%);
+  font-size: 11.5px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  opacity: 0.68;
+}
+
+/* moving light band while generating */
+.gs-go-shimmer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.gs-go-shimmer::after {
+  --band: rgb(255 255 255 / 2%);
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 200%;
+  /* one band per half of the doubled width, tiled sideways */
+  background:
+    linear-gradient(100deg, transparent 0%, var(--band) 30%, rgb(255 255 255 / 10%) 50%, var(--band) 70%, transparent 100%)
+    0 0 / 50% 100% repeat-x;
+  animation: gs-sheen 1400ms linear infinite;
+}
+
+/* only one composer tooltip at a time: the hovered one */
+.gs-promptbox:hover .gs-tip[data-tip]:not(:hover)::after {
+  opacity: 0;
+  transition-delay: 0ms;
+}
+
+/* ── small screens ───────────────────────────────────────── */
+
+@media (width <= 640px) {
+  .gs-dock { padding: 24px 10px 12px; }
+  .gs-promptbox { border-radius: 22px; }
+}
+
+@media (width <= 560px) {
+  .gs-inputs { padding: 12px 10px 0; }
+  .gs-promptbox-top { padding: 10px 10px 2px; }
+  .gs-promptbox-bar { padding: 2px 10px 10px; }
+  .gs-knob,
+  .gs-takes { height: 42px; }
+  .gs-add-input { width: 38px; height: 38px; }
+  .gs-takes-btn { width: 28px; height: 28px; }
+  /* generate takes a full-width row of its own and swaps the shortcut for an arrow */
+  .gs-go-slot { width: 100%; margin-left: 0; }
+  .gs-go { width: 100%; height: 44px; }
+  .gs-go-arrow { display: flex; }
+  .gs-go-keys { display: none; }
+}
+
+@media (prefers-reduced-motion) {
+  .gs-go { transition: none; }
+  .gs-go-shimmer { display: none; }
+}

@@ -1,0 +1,228 @@
+/*
+ * Asset picker ("Add an input"): shelf tabs, role chips, the grid of pickable uploads and
+ * finished runs, and the footer that applies the selection.
+ * Loaded after floats.css (it reuses .gs-float, .gs-float-close and .gs-blank from there).
+ */
+
+.gs-float--assets {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: min(540px, 64vh);
+  overflow: hidden;
+}
+
+/* ── header: shelf tabs + close ──────────────────────────── */
+
+.gs-shelf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-block: 9px;
+  padding-inline: 10px 11px;
+  border-bottom: 1px solid var(--rule-1);
+}
+.gs-shelf-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.gs-shelf-tabs::-webkit-scrollbar { display: none; }
+
+.gs-shelf-tab {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  color: var(--fg-2);
+  font-size: 12.5px;
+  font-weight: 550;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  transition: background 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+.gs-shelf-tab:hover { color: var(--fg-1); }
+.gs-shelf-tab:not([aria-selected="true"]):hover { background: rgb(255 255 255 / 3.5%); }
+.gs-shelf-tab[aria-selected="true"] {
+  color: var(--fg-1);
+  background: var(--ink-3);
+  box-shadow: inset 0 0 0 1px var(--rule-2), var(--top-sheen);
+}
+.gs-shelf-tab-n { color: var(--fg-4); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.gs-shelf-tab[aria-selected="true"] .gs-shelf-tab-n { color: var(--fg-2); }
+
+/* ── role chips (reference / start / end …), only when a model takes several kinds ── */
+
+.gs-shelf-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--rule-1);
+}
+.gs-slot-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--rule-1);
+  border-radius: 8px;
+  color: var(--fg-2);
+  background: var(--ink-1);
+  font-size: 11.5px;
+  font-weight: 500;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease, transform 150ms var(--curve);
+}
+.gs-slot-chip:hover { color: var(--fg-1); background: var(--ink-3); }
+.gs-slot-chip:active { transform: scale(0.96); }
+.gs-slot-chip[aria-pressed="true"] { border-color: var(--lime-a32); color: var(--lime); background: var(--lime-a14); }
+.gs-slot-chip-n { color: var(--fg-4); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.gs-slot-chip[aria-pressed="true"] .gs-slot-chip-n { color: inherit; opacity: 0.75; }
+
+/* ── grid ────────────────────────────────────────────────── */
+
+.gs-shelf-body { flex: 1; min-height: 0; overflow-y: auto; }
+.gs-shelf-grid {
+  display: grid;
+  /* as many 108px+ columns as fit, sharing leftover width */
+  grid-template-columns:
+    repeat(auto-fill, minmax(108px, 1fr));
+  gap: 10px;
+  padding: 14px;
+}
+
+.gs-shelf-item {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 11px;
+  background: var(--ink-1);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%);
+  transition: box-shadow 160ms ease, opacity 160ms ease, transform 160ms var(--curve);
+}
+.gs-shelf-item:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--rule-2), var(--lift-1); }
+.gs-shelf-item:active:not(:disabled) { transform: scale(0.97); }
+.gs-shelf-item[data-picked="true"] { box-shadow: inset 0 0 0 2px var(--lime); }
+/* every slot is taken: the rest of the shelf dims */
+.gs-shelf-item:disabled { opacity: 0.35; }
+
+.gs-shelf-item-bg { position: absolute; inset: 0; background: var(--ink-2); }
+.gs-shelf-item-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 350ms var(--curve), opacity 160ms ease;
+}
+.gs-shelf-item:hover:not(:disabled) .gs-shelf-item-media { transform: scale(1.045); }
+.gs-shelf-item-ic {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-3);
+  transition: opacity 160ms ease;
+}
+
+/* corner marks: play badge (videos) bottom-left, check mark top-right */
+.gs-shelf-item-badge,
+.gs-shelf-item-tick {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.gs-shelf-item-badge {
+  left: 6px;
+  bottom: 6px;
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  color: var(--scrim-fg);
+  background: var(--scrim);
+}
+.gs-shelf-item-tick {
+  top: 6px;
+  right: 6px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  color: var(--lime-ink);
+  background: var(--lime);
+  box-shadow: var(--lift-1);
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 160ms ease, transform 200ms var(--curve);
+}
+.gs-shelf-item[data-picked="true"] .gs-shelf-item-tick { opacity: 1; transform: none; }
+
+/* the first tile of the Uploads shelf: a dashed drop target */
+.gs-shelf-item--upload {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px dashed var(--rule-2);
+  color: var(--fg-2);
+  background: none;
+  box-shadow: none;
+  transition: border-color 150ms ease, background 150ms ease, color 150ms ease, transform 160ms var(--curve);
+}
+.gs-shelf-item--upload:hover:not(:disabled) {
+  border-color: var(--lime-a32);
+  color: var(--fg-1);
+  background: var(--lime-a08);
+  box-shadow: none;
+}
+.gs-shelf-item--upload:disabled { border-color: var(--rule-1); color: var(--fg-mute); opacity: 1; }
+.gs-shelf-item-note { font-size: 11.5px; font-weight: 550; }
+
+/* ── footer ──────────────────────────────────────────────── */
+
+.gs-shelf-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 12px;
+  padding-left: 15px;
+  border-top: 1px solid var(--rule-1);
+}
+.gs-shelf-tally { color: var(--fg-3); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+
+/* accent when it changes something, grey "Done" when it would not */
+.gs-shelf-apply {
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 8px;
+  color: var(--lime-ink);
+  background: var(--lime);
+  box-shadow: var(--lift-1);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  transition: background 150ms ease, color 150ms ease, box-shadow 150ms ease, transform 150ms var(--curve);
+}
+.gs-shelf-apply:hover:not(:disabled) { background: var(--lime-hi); }
+.gs-shelf-apply:active:not(:disabled) { transform: scale(0.97); }
+.gs-shelf-apply[data-quiet="true"] { color: var(--fg-2); background: var(--ink-3); box-shadow: var(--lift-1); }
+.gs-shelf-apply[data-quiet="true"]:hover { color: var(--fg-1); background: var(--ink-4); }
+
+/* ── small screens ───────────────────────────────────────── */
+
+@media (width <= 640px) {
+  .gs-float--assets { max-height: min(58vh, 460px); }
+  .gs-shelf-slots { padding: 10px 12px; }
+  .gs-shelf-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; padding: 12px; }
+}

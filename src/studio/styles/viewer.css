@@ -1,0 +1,332 @@
+/*
+ * Full-screen lightbox for one run: the media on the left, an info column on the right
+ * (prompt, settings, actions). Stacks vertically on narrow screens.
+ * Loaded after base.css, which holds the shared dialog and button styles it builds on.
+ */
+
+@keyframes gs-info-in {
+  from { opacity: 0; transform: translateX(18px); }
+  to { opacity: 1; transform: none; }
+}
+
+.gs dialog.gs-lightbox {
+  width: 100vw;
+  height: 100dvh;
+  margin: 0;
+}
+.gs dialog.gs-lightbox::backdrop {
+  background: rgb(4 5 5 / 0.86);
+}
+
+/* the panel fills the screen and drops the card look of other dialogs */
+.gs-lightbox-panel {
+  flex-direction: row;
+  align-items: stretch;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.gs dialog.gs-lightbox[open] > .gs-lightbox-panel {
+  animation: gs-fade 220ms ease;
+}
+.gs dialog.gs-lightbox[data-closing] > .gs-lightbox-panel {
+  animation: gs-fade-out 180ms ease forwards;
+  pointer-events: none;
+}
+
+/* ── media ───────────────────────────────────────────────── */
+
+.gs-lightbox-stage {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 28px;
+  container-type: size;
+}
+/* --a is the media's width / height; the figure is as wide as the stage height allows */
+.gs-lightbox-figure {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, calc(var(--a, 1.5) * 100cqh));
+  max-height: 100%;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--ink-1);
+  box-shadow: var(--lift-3), inset 0 0 0 1px rgb(255 255 255 / 0.07);
+  animation: gs-pop 340ms var(--curve-glide) both;
+}
+.gs-lightbox-art {
+  position: absolute;
+  inset: 0;
+}
+.gs-lightbox-figure[data-shaped] .gs-lightbox-art {
+  display: none;
+}
+.gs-lightbox-media {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 16px;
+  box-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.9);
+  animation: gs-fade 300ms ease;
+}
+.gs-noise {
+  position: absolute;
+  inset: 0;
+  background: var(--gs-grain) 0 0 / 128px 128px;
+  mix-blend-mode: overlay;
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+/* ── info column ─────────────────────────────────────────── */
+
+.gs-lightbox-info {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 340px;
+  min-height: 0;
+  margin: 12px 12px 12px 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #1f2226, #141619);
+  box-shadow: var(--lift-3), var(--rim);
+  animation: gs-info-in 360ms var(--curve-glide) both;
+}
+
+.gs-lightbox-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 13px 13px;
+  padding-left: 18px;
+  border-bottom: 1px solid var(--rule-1);
+}
+.gs-lightbox-heading {
+  min-width: 0;
+}
+.gs-lightbox-model {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 620;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.gs-lightbox-age {
+  margin-top: 3px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-4);
+}
+.gs-lightbox-close {
+  width: 30px;
+  height: 30px;
+}
+
+.gs-lightbox-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 21px;
+  min-height: 0;
+  padding: 17px 18px 20px;
+  overflow-y: auto;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: contain;
+}
+.gs-lightbox-section {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.gs-lightbox-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 22px;
+  margin-top: -3px;
+}
+.gs-lightbox-caption {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--fg-4);
+}
+.gs-lightbox-copy {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--fg-3);
+  transition: background 150ms ease, color 150ms ease;
+}
+.gs-lightbox-copy:hover {
+  background: var(--ink-3);
+  color: var(--fg-1);
+}
+.gs-lightbox-copy[data-done] {
+  color: var(--lime);
+}
+.gs-lightbox-prompt {
+  padding: 11px 12px;
+  border: 1px solid var(--rule-1);
+  border-radius: 14px;
+  background: var(--ink-1);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--fg-1);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.gs-lightbox-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gs-lightbox-fact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+.gs-lightbox-fact > dt,
+.gs-lightbox-fact > dd {
+  font-size: 12px;
+}
+.gs-lightbox-fact > dt {
+  white-space: nowrap;
+  color: var(--fg-3);
+}
+.gs-lightbox-fact > dd {
+  min-width: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  color: var(--fg-1);
+}
+
+/* ── actions ─────────────────────────────────────────────── */
+
+.gs-lightbox-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 13px 14px 14px;
+  border-top: 1px solid var(--rule-1);
+}
+.gs-lightbox-recreate {
+  --recreate-fill: linear-gradient(180deg, #d9fe3e, var(--lime));
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--recreate-fill);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.4);
+  font-size: 13px;
+  font-weight: 620;
+  color: var(--lime-ink);
+  transition:
+    filter 150ms ease,
+    background 200ms ease,
+    color 200ms ease,
+    box-shadow 200ms ease,
+    transform 150ms var(--curve);
+}
+.gs-lightbox-recreate:hover {
+  filter: brightness(1.06);
+}
+.gs-lightbox-recreate:active {
+  transform: scale(0.98);
+}
+
+.gs-lightbox-actions {
+  display: flex;
+  gap: 8px;
+}
+.gs-btn-solid.gs-lightbox-download {
+  flex: 1;
+  justify-content: center;
+  height: 36px;
+}
+.gs-btn-solid.gs-lightbox-download[data-state="failed"] {
+  border-color: var(--alert-rule);
+  background: var(--alert-wash);
+  color: var(--alert);
+}
+.gs-btn-solid.gs-lightbox-download[data-state="failed"]:hover {
+  border-color: var(--alert);
+  background: rgb(255 141 120 / 0.16);
+}
+.gs-lightbox-note {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--alert);
+  animation: gs-rise 220ms var(--curve);
+}
+
+.gs-lightbox-delete,
+.gs-lightbox-fave {
+  width: 36px;
+  height: 36px;
+}
+.gs-icon-btn.gs-lightbox-delete:hover {
+  border-color: var(--alert-rule);
+  background: var(--alert-wash);
+  color: var(--alert);
+}
+.gs-lightbox-fave[data-on="true"] {
+  border-color: var(--lime-a32);
+  background: var(--lime-a08);
+  color: var(--lime);
+}
+.gs-lightbox-fave[data-on="true"]:hover {
+  border-color: var(--lime);
+  background: var(--lime-a14);
+  color: var(--lime-hi);
+}
+
+/* ── narrow screens: media above, info below ─────────────── */
+
+@media (width <= 900px) {
+  .gs-lightbox-panel { flex-direction: column; }
+  .gs-lightbox-stage { padding: 16px 16px 0; }
+  .gs-lightbox-info {
+    flex: none;
+    width: auto;
+    max-height: 60dvh;
+    margin: 12px;
+    animation-name: gs-rise;
+  }
+  .gs-lightbox-body { padding-bottom: 16px; }
+}

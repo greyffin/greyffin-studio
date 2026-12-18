@@ -1,0 +1,14 @@
+node_modules
+.DS_Store
+.next
+out
+dist
+*.local
+tsconfig.tsbuildinfo
+
+.env*
+!.env.example
+.idea
+
+# local studio data: uploads, saved results
+.studio-data/
