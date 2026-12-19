@@ -9,7 +9,7 @@ const LOGO_TABLE: Record<string, [Plate, string[]]> = {
   "google.svg": ["light", ["veo"]],
   "gemini.svg": ["light", ["nano-banana"]],
   "openai.svg": ["light", ["gpt-image"]],
-  "meta.svg": ["light", ["muse"]],
+  "muse.svg": ["light", ["muse"]],
   "kling.png": ["fill", ["kling"]],
   "wan.png": ["light", ["wan"]],
   "minimax.svg": ["light", ["minimax"]],
