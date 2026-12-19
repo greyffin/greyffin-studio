@@ -1,6 +1,7 @@
 import { getModel } from "./catalog";
 import type { ModelEntry } from "./catalog/types";
 import { PROVIDERS, providerMeta } from "./providers/meta";
+import { byPrice } from "./providers/prices";
 import type { ProviderMeta, RouteSpec } from "./providers/types";
 
 export function routeFor(providerId: string, modelId: string): RouteSpec | null {
@@ -32,7 +33,8 @@ export function pickProvider(
 ): string | null {
   const options = providersFor(modelId).map((provider) => provider.id).filter((id) => connected.includes(id));
   if (preferred && options.includes(preferred)) return preferred;
-  return options[0] ?? null;
+  // No choice made for this model yet: default to the cheapest connected provider.
+  return byPrice(modelId, options)[0] ?? null;
 }
 
 export function modelFor(modelId: string, providerId: string | null): ModelEntry {

@@ -244,6 +244,7 @@ export const PROVIDERS: ProviderMeta[] = [
       "wan-3": r("alibaba/wan-3.0/text-to-video", { image: "alibaba/wan-3.0/image-to-video", ref: "alibaba/wan-3.0/reference-to-video" }),
       "wan-3-prime": r("alibaba/wan-3.0-prime/text-to-video", { image: "alibaba/wan-3.0-prime/image-to-video", ref: "alibaba/wan-3.0-prime/reference-to-video" }),
       "wan-2.7": r("alibaba/wan-2.7/text-to-video", { image: "alibaba/wan-2.7/image-to-video", fields: { aspectRatio: "" } }),
+      "magi-2": r("sand-ai/magi-2/text-to-video", { image: "sand-ai/magi-2/image-to-video", fields: { resolution: "" } }),
       "minimax-h3": r("minimax/h3/text-to-video", { image: "minimax/h3/image-to-video", ref: "minimax/h3/reference-to-video", settings: { resolution: { type: "enum", values: ["768p", "2k"], default: "768p" } } }),
       "ray-3.2": r("luma/ray-3.2/text-to-video", { image: "luma/ray-3.2/image-to-video", fields: { aspectRatio: "size", generateAudio: "" }, roles: { start: 1, end: 1 } }),
       "grok-imagine-video-1.5": r("x-ai/grok-imagine-video-v1.5/text-to-video", { image: "x-ai/grok-imagine-video-v1.5/image-to-video", roles: { start: 1 } }),
