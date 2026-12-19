@@ -133,36 +133,82 @@ interface Endpoints {
   image?: string;
   firstLast?: string;
   reference?: string;
+  /** The reference endpoint also takes the start frame (as image_url). */
+  refStart?: boolean;
+  /** The reference endpoint takes one audio clip (audio_url) rather than a list. */
+  singleAudio?: boolean;
+  /** The image-to-video endpoint has no aspect_ratio (it follows the image). */
+  noAspectOnImage?: boolean;
+  /** Send generate_audio. */
+  audioFlag?: boolean;
+  /** Send sound: on/off. */
+  sound?: boolean;
 }
 
 /** A family that has a text-to-video endpoint and a matching image-to-video one. */
-const textOrImage = (family: string): Endpoints => ({
+const textOrImage = (family: string, extra: Partial<Endpoints> = {}): Endpoints => ({
   text: `${family}/text-to-video`,
   image: `${family}/image-to-video`,
+  ...extra,
 });
+
+/** Enum settings arrive as strings ("5"), ranges as numbers; Higgsfield wants a number either way. */
+const seconds = (value: unknown) => (value === undefined || value === null || value === "" ? undefined : Number(value));
 
 const routed =
   (ends: Endpoints): Builder =>
-  (prompt, dials, { start, end, refs, videos }) => {
+  (prompt, dials, { start, end, refs, videos, audios }) => {
     const shared: Body = compact({
       prompt,
       aspect_ratio: ifTruthy(dials.aspectRatio),
       resolution: ifTruthy(dials.resolution),
-      duration: typeof dials.duration === "number" ? dials.duration : undefined,
+      duration: seconds(dials.duration),
+      generate_audio: ends.audioFlag && typeof dials.generateAudio === "boolean" ? dials.generateAudio : undefined,
+      sound: ends.sound ? (dials.sound ? "on" : "off") : undefined,
     });
-    const via = (path: string, extra: Body = {}): Request => ({ path, body: compact({ ...shared, ...extra }) });
+    const via = (path: string, extra: Body = {}, drop: string[] = []): Request => {
+      const body = compact({ ...shared, ...extra });
+      for (const field of drop) delete body[field];
+      return { path, body };
+    };
+    const referenced = refs.length + videos.length + audios.length > 0;
+    const toReference = () =>
+      via(ends.reference!, {
+        image_url: ends.refStart ? start : undefined,
+        image_urls: refs,
+        video_urls: videos,
+        ...(ends.singleAudio ? { audio_url: ifTruthy(audios[0]) } : { audio_urls: audios }),
+      });
 
     if (ends.firstLast && (start || end)) {
       return via(ends.firstLast, { first_frame_url: start, last_frame_url: end });
     }
-    if (ends.image && start) return via(ends.image, { image_url: start, last_image_url: end });
-    if (ends.reference && refs.length + videos.length > 0) {
-      return via(ends.reference, { image_urls: refs, video_urls: videos });
-    }
-    if (ends.text) return via(ends.text, { image_urls: refs });
-    const fallback = ends.image ?? ends.reference ?? ends.firstLast;
+    if (ends.reference && (referenced || (ends.refStart && start))) return toReference();
+    if (ends.image && start) return via(ends.image, { image_url: start, end_image_url: end }, ends.noAspectOnImage ? ["aspect_ratio"] : []);
+    if (ends.text) return via(ends.text);
+    if (ends.reference) return toReference();
+    const fallback = ends.image ?? ends.firstLast;
     if (!fallback) throw new Error("Model has no platform path");
     return via(fallback);
+  };
+
+/**
+ * Kling O1 ("omni") and O3: a reference video goes to video-reference (with up to 4 images, no frames);
+ * otherwise image-reference, which takes frames and reference images together. O1's frames-only jobs
+ * use first-last-frame.
+ */
+const klingOmni =
+  (family: string, framesEndpoint?: string): Builder =>
+  (prompt, dials, { start, end, refs, videos }) => {
+    const shared = { prompt, aspect_ratio: ifTruthy(dials.aspectRatio), duration: seconds(dials.duration) };
+    if (videos.length) {
+      if (start || end) throw new Error("Kling can't combine a start or end frame with a reference video. Remove the frame or the video.");
+      return { path: `${family}/video-reference`, body: compact({ ...shared, video_urls: [videos[0]], image_urls: refs.slice(0, 4) }) };
+    }
+    if (framesEndpoint && start && refs.length === 0) {
+      return { path: framesEndpoint, body: compact({ ...shared, first_frame_url: start, last_frame_url: end }) };
+    }
+    return { path: `${family}/image-reference`, body: compact({ ...shared, first_frame_url: start, last_frame_url: end, image_urls: refs }) };
   };
 
 const BUILDERS: Record<string, Builder> = {
@@ -187,25 +233,26 @@ const BUILDERS: Record<string, Builder> = {
   "flux-2": routed({ text: "flux-2-pro" }),
   "flux-3": routed(textOrImage("blackforestlabs/flux-3")),
   "grok-imagine-2": routed({ text: "xai/grok-imagine-image-2.0" }),
-  "grok-imagine-video-1.5": routed({ reference: "xai/grok-imagine-video/v1.5/reference-to-video" }),
+  "grok-imagine-video-1.5": routed({ reference: "xai/grok-imagine-video/v1.5/reference-to-video", refStart: true, singleAudio: true }),
   "happy-horse-1.1": routed(textOrImage("alibaba/happy-horse/v1.1")),
   "happy-horse-1": routed(textOrImage("alibaba/happy-horse")),
   "ideogram-4": routed({ text: "ideogram/v4.0" }),
-  "kling-2.5": routed({ image: "kling-video/v2.5-turbo/standard/image-to-video" }),
-  "kling-2.6": routed(textOrImage("kling-video/v2.6/pro")),
-  "kling-o1": routed({ firstLast: "kling-video/omni/first-last-frame" }),
-  "kling-o3": routed({ firstLast: "kling-video/o3/first-last-frame" }),
-  "ltx-2.5-fast": routed({ text: "lightricks/ltx-2.5/text-to-video/fast" }),
-  "ltx-2.5-pro": routed({ text: "lightricks/ltx-2.5/text-to-video/pro" }),
-  "minimax-h3": routed(textOrImage("minimax/h3")),
+  // Text-only jobs use the pro text endpoint: there is no standard one.
+  "kling-2.5": routed({ text: "kling-video/v2.5-turbo/pro/text-to-video", image: "kling-video/v2.5-turbo/standard/image-to-video" }),
+  "kling-2.6": routed(textOrImage("kling-video/v2.6/pro", { sound: true })),
+  "kling-o1": klingOmni("kling-video/omni", "kling-video/omni/first-last-frame"),
+  "kling-o3": klingOmni("kling-video/o3"),
+  "ltx-2.5-fast": routed({ text: "lightricks/ltx-2.5/text-to-video/fast", image: "lightricks/ltx-2.5/image-to-video/fast" }),
+  "ltx-2.5-pro": routed({ text: "lightricks/ltx-2.5/text-to-video/pro", image: "lightricks/ltx-2.5/image-to-video/pro" }),
+  "magi-2": routed({ ...textOrImage("sand/magi-2"), reference: "sand/magi-2/reference-to-video", audioFlag: true }),
   "minimax-hailuo-2.3": routed(textOrImage("minimax/hailuo-2.3/standard")),
-  "pixverse-6": routed(textOrImage("pixverse/v6")),
+  "pixverse-6": routed(textOrImage("pixverse/v6", { noAspectOnImage: true, audioFlag: true })),
   "qwen-image-3": routed({ text: "alibaba/qwen-image-3/text-to-image" }),
   "recraft-4.1": routed({ text: "recraft/v4.1/text-to-image" }),
   "wan-2.6": routed(textOrImage("wan/v2.6")),
   "wan-2.7": routed(textOrImage("wan/v2.7")),
-  "wan-3-prime": routed(textOrImage("alibaba/wan-3.0-prime")),
-  "wan-3": routed(textOrImage("alibaba/wan-3.0")),
+  "wan-3-prime": routed(textOrImage("alibaba/wan-3.0-prime", { reference: "alibaba/wan-3.0-prime/reference-to-video", audioFlag: true })),
+  "wan-3": routed(textOrImage("alibaba/wan-3.0", { reference: "alibaba/wan-3.0/reference-to-video", audioFlag: true })),
   "z-image-turbo": routed({ text: "z-image/turbo" }),
 };
 
@@ -264,6 +311,11 @@ function finishedOutputs(reply: Record<string, unknown>, kind: Ticket["kind"]): 
 
 export const higgsfield: Adapter = {
   async submit(ctx, job) {
+    // Checked before anything is uploaded. Every Higgsfield endpoint takes an end frame only next to a start frame.
+    if (job.end && !job.start) throw new Error("Higgsfield needs a start frame to use an end frame. Add a start frame, or remove the end frame.");
+    if ((job.model.id === "kling-o1" || job.model.id === "kling-o3") && job.videos.length && (job.start || job.end)) {
+      throw new Error("Kling can't combine a start or end frame with a reference video. Remove the frame or the video.");
+    }
     const media = await collectMedia(job);
     const build = BUILDERS[job.model.id];
     if (!build) throw new Error(`Higgsfield has no route for ${job.model.id}`);

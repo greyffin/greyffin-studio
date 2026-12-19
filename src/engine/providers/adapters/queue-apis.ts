@@ -60,12 +60,14 @@ export const openrouter: Adapter = {
           start: "frame_images[]|frame:first_frame",
           end: "frame_images[]|frame:last_frame",
           reference: "input_references[]|imageurl",
+          video: "input_references[]|videourl",
+          audio: "input_references[]|audiourl",
           aspectRatio: "aspect_ratio",
           resolution: "resolution",
           duration: "duration|int",
           generateAudio: "generate_audio",
         },
-        encoderFor("data"),
+        encoderFor("data", { video: "url", audio: "url" }),
       );
       const data = await http("OpenRouter", `${OPENROUTER}/videos`, {
         headers,
@@ -331,7 +333,8 @@ export const byteplus: Adapter = {
         duration: "duration|int",
         generateAudio: "generate_audio",
       },
-      encoderFor("data"),
+      // ModelArk takes images and audio inline, but reference videos only as a link.
+      encoderFor("data", { video: "url" }),
     );
     const data = await http("BytePlus", `${ARK}/contents/generations/tasks`, {
       headers: bearer(ctx.creds.key),
@@ -456,13 +459,16 @@ export const minimax: Adapter = {
             start: "content[]|role:first_frame",
             end: "content[]|role:last_frame",
             reference: "content[]|role:reference_image",
+            video: "content[]|role:reference_video",
+            audio: "content[]|role:reference_audio",
             aspectRatio: "ratio",
             resolution: "resolution|upper",
             duration: "duration|int",
             generateAudio: "generate_audio",
           }
         : { prompt: "prompt", start: "first_frame_image", end: "last_frame_image", resolution: "resolution|upper", duration: "duration|int" },
-      encoderFor("data"),
+      // MiniMax advises links for video (64 MB request limit).
+      encoderFor("data", { video: "url" }),
     );
     if (v2 && job.start) body.ratio = "adaptive";
     const data = await http("MiniMax", `${MINIMAX}/${v2 ? "v2" : "v1"}/video_generation`, {
@@ -505,6 +511,8 @@ const KLING = "https://api-singapore.klingai.com";
 
 export const kling: Adapter = {
   async submit(ctx, job) {
+    // The end frame only goes out in image-to-video mode, which a start frame selects.
+    if (job.end && !job.start) throw new Error(`Kling needs a start frame to use an end frame. Add a start frame, or remove the end frame.`);
     const version = pickId(job.route, job);
     const imageMode = Boolean(job.start);
     const body = await buildBody(
@@ -673,13 +681,17 @@ export const runware: Adapter = {
         start: "inputs.frameImages[]|image",
         end: "inputs.frameImages[]|image",
         reference: "inputs.referenceImages",
+        video: "inputs.referenceVideos",
+        audio: "inputs.referenceAudios",
         resolution: "resolution",
         duration: "duration|int",
       },
-      encoderFor("data"),
+      // Runware takes reference videos and audio only as links or uploaded ids.
+      encoderFor("data", { video: "url", audio: "url" }),
     );
     const frames = (body.inputs as Record<string, unknown> | undefined)?.frameImages as Array<Record<string, unknown>> | undefined;
-    if (frames) frames.forEach((frame, index) => (frame.frame = index === 0 ? "first" : "last"));
+    // The start frame (when attached) comes first; an end frame on its own is still the last frame.
+    if (frames) frames.forEach((frame, index) => (frame.frame = index === 0 && job.start ? "first" : "last"));
     const taskUUID = crypto.randomUUID();
     const data = await http("Runware", RUNWARE, {
       headers: bearer(ctx.creds.key),

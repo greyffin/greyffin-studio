@@ -4,6 +4,7 @@ import { keepResult, readAny } from "./files";
 import { backgroundState, decodeJob, encodeJob, keptResults } from "./jobs";
 import { credentialsFor, readKeyRing } from "./keys";
 import { ADAPTERS } from "./providers/adapters";
+import { checkInputs } from "./providers/build";
 import { providerMeta } from "./providers/meta";
 import type { Blob, Ctx, InputFile, JobInput, JobUpdate } from "./providers/types";
 import { effectiveModel, routeFor } from "./routing";
@@ -78,6 +79,7 @@ export async function submit(plane: GenerationPlane): Promise<string> {
     audios: pick(plane, "audio", model.roles.audio, providerId),
     settings: parseSettings(model, plane.settings ?? {}),
   };
+  checkInputs(route, job, `${model.label} on ${meta.name}`);
   const ref = await adapter.submit({ creds }, job);
   return encodeJob({ p: providerId, r: ref });
 }

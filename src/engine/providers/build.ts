@@ -38,6 +38,8 @@ const PIXEL_RATIO: Record<string, string> = {
 
 const TRANSFORMS: Record<string, (value: unknown, arg?: string) => unknown> = {
   int: (value) => Math.round(Number(value)),
+  /** The first item of a list, for fields that take one file rather than an array. */
+  first: (value) => (Array.isArray(value) ? value[0] : value),
   str: (value) => String(value),
   upper: (value) => String(value).toUpperCase(),
   lower: (value) => String(value).toLowerCase(),
@@ -60,6 +62,8 @@ const WRAPS: Record<string, (url: string, arg?: string) => unknown> = {
   url: (url) => ({ url }),
   uri: (url, arg) => ({ uri: url, ...(arg ? { position: arg } : {}) }),
   imageurl: (url) => ({ type: "image_url", image_url: { url } }),
+  videourl: (url) => ({ type: "video_url", video_url: { url } }),
+  audiourl: (url) => ({ type: "audio_url", audio_url: { url } }),
   frame: (url, arg) => ({ type: "image_url", image_url: { url }, frame_type: arg }),
   role: (url, arg) => ({ type: arg === "reference_video" ? "video_url" : arg === "reference_audio" ? "audio_url" : "image_url", [arg === "reference_video" ? "video_url" : arg === "reference_audio" ? "audio_url" : "image_url"]: { url }, role: arg }),
   content: (url, arg) => ({ type: arg, url }),
@@ -113,19 +117,68 @@ function apply(spec: string, value: unknown): { path: string; value: unknown; sp
   return { path: path!, value: out, spread: true };
 }
 
-export type Encoder = (file: InputFile) => Promise<string>;
+/** Turns an attached file into what the provider reads: a public link, a data URI or raw base64. `role` is the input it fills. */
+export type Encoder = (file: InputFile, role?: string) => Promise<string>;
 
-export function encoderFor(kind: RouteSpec["media"] = "url"): Encoder {
-  if (kind === "data") return (file) => file.dataUri();
-  if (kind === "base64") return (file) => file.base64();
-  return (file) => file.publicUrl();
+type MediaKind = NonNullable<RouteSpec["media"]>;
+
+/** `perRole` overrides the kind for some inputs, e.g. `{ video: "url" }` where a provider takes images inline but videos only by link. */
+export function encoderFor(kind: RouteSpec["media"] = "url", perRole: Partial<Record<string, MediaKind>> = {}): Encoder {
+  return (file, role) => {
+    const use = (role && perRole[role]) || kind;
+    if (use === "data") return file.dataUri();
+    if (use === "base64") return file.base64();
+    return file.publicUrl();
+  };
+}
+
+const hasRefs = (job: JobInput) => job.references.length + job.videos.length + job.audios.length > 0;
+
+/** True when the job goes to the route's reference endpoint. */
+function usesRef(route: RouteSpec, job: JobInput): boolean {
+  return Boolean(route.ref && hasRefs(job) && (route.refFrames || (!job.start && !job.end)));
 }
 
 export function pickId(route: RouteSpec, job: JobInput): string {
   let id = route.id;
-  if (route.ref && (job.references.length || job.videos.length || job.audios.length) && !job.start) id = route.ref;
+  if (usesRef(route, job)) id = route.ref!;
   else if (route.image && job.start) id = route.image;
   return id.replace(/\{(\w+)\}/g, (_, key: string) => String(job.settings[key] ?? ""));
+}
+
+/**
+ * Refuses, before anything is uploaded or paid for, inputs the provider would silently drop or reject:
+ * frames mixed with references where the provider has no endpoint for both, an end frame without a start
+ * frame where the end frame only reaches the image-to-video endpoint, and the provider's file limits.
+ */
+export function checkInputs(route: RouteSpec, job: JobInput, where: string): void {
+  const frames = Boolean(job.start || job.end);
+  if (hasRefs(job) && frames && ((route.ref && !route.refFrames) || route.limits?.framesOrRefs)) {
+    throw new Error(
+      `${where} can't combine a start or end frame with reference media. Remove the frame (you can add that image as a reference instead), or remove the references.`,
+    );
+  }
+  if (route.image && job.end && !job.start && !usesRef(route, job)) {
+    throw new Error(`${where} needs a start frame to use an end frame. Add a start frame, or remove the end frame.`);
+  }
+  const limits = route.limits;
+  if (!limits) return;
+  const counts = { start: job.start ? 1 : 0, end: job.end ? 1 : 0, reference: job.references.length, video: job.videos.length, audio: job.audios.length };
+  const missing = (limits.required ?? []).filter((role) => counts[role] === 0);
+  if (missing.length) {
+    const names = { start: "a start image", end: "an end frame", reference: "a reference image", video: "a video", audio: "an audio clip" };
+    throw new Error(`${where} needs ${missing.map((role) => names[role]).join(" and ")}. Add ${missing.length > 1 ? "them" : "it"} with the + button.`);
+  }
+  const total = job.references.length + job.videos.length + job.audios.length;
+  if (limits.maxTotal !== undefined && total > limits.maxTotal) {
+    throw new Error(`${where} takes at most ${limits.maxTotal} reference files in total (images, videos and audio together); ${total} are attached.`);
+  }
+  if (limits.maxImagesWithVideo !== undefined && job.videos.length > 0 && job.references.length > limits.maxImagesWithVideo) {
+    throw new Error(`${where} takes at most ${limits.maxImagesWithVideo} reference images when a reference video is attached.`);
+  }
+  if (limits.audioNeedsVisual && job.audios.length > 0 && job.references.length + job.videos.length === 0) {
+    throw new Error(`${where} needs a reference image or video alongside reference audio.`);
+  }
 }
 
 /** Builds a provider request body from a route's field map. */
@@ -135,7 +188,7 @@ export async function buildBody(
   defaults: Record<string, string>,
   encode: Encoder = encoderFor(route.media),
 ): Promise<Record<string, unknown>> {
-  const fields = { ...defaults, ...(route.fields ?? {}) };
+  const fields = { ...defaults, ...(route.fields ?? {}), ...(usesRef(route, job) ? (route.refFields ?? {}) : {}) };
   const body: Record<string, unknown> = structuredClone(route.fixed ?? {});
   const media: Record<string, InputFile[]> = {
     start: job.start ? [job.start] : [],
@@ -151,7 +204,7 @@ export async function buildBody(
     else if (key in media) {
       const files = media[key]!;
       if (files.length === 0) continue;
-      const encoded = await Promise.all(files.map(encode));
+      const encoded = await Promise.all(files.map((file) => encode(file, key)));
       value = key === "start" || key === "end" ? encoded[0] : encoded;
     } else {
       value = job.settings[key];

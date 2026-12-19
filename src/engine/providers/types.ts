@@ -34,6 +34,20 @@ export type JobInput = {
 
 export type Ctx = { creds: Credentials };
 
+/** Limits on attached media that apply across roles. */
+export type InputLimits = {
+  /** Most reference images + videos + audio clips together. */
+  maxTotal?: number;
+  /** Most reference images when a reference video is attached too. */
+  maxImagesWithVideo?: number;
+  /** Reference audio is only accepted together with a reference image or video. */
+  audioNeedsVisual?: boolean;
+  /** Frames and references can't go in one request (the provider refuses the mix). */
+  framesOrRefs?: boolean;
+  /** Inputs the endpoint cannot run without (e.g. the video to edit). */
+  required?: MediaRole[];
+};
+
 /** A model as one provider serves it. Settings and roles override the catalog where the provider differs. */
 export type RouteSpec = {
   id: string;
@@ -41,6 +55,12 @@ export type RouteSpec = {
   image?: string;
   /** Model id to use when reference media is attached. */
   ref?: string;
+  /** The `ref` endpoint also takes start/end frames, so frames and references can be sent together. */
+  refFrames?: boolean;
+  /** Field names that differ on the `ref` endpoint (merged over `fields` when it is used). */
+  refFields?: Record<string, string>;
+  /** Provider limits the per-role counts cannot express; checked before anything is sent. */
+  limits?: InputLimits;
   roles?: Partial<Record<MediaRole, number>>;
   settings?: Record<string, SettingField | null>;
   /** Canonical key to provider field, see build.ts. */
