@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-d1fe17?style=flat-square&labelColor=111"></a>
-  <img alt="52 models" src="https://img.shields.io/badge/models-52-d1fe17?style=flat-square&labelColor=111">
+  <img alt="57 models" src="https://img.shields.io/badge/models-57-d1fe17?style=flat-square&labelColor=111">
   <img alt="18 providers" src="https://img.shields.io/badge/providers-18-d1fe17?style=flat-square&labelColor=111">
   <img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-white?style=flat-square&logo=nextdotjs&logoColor=white&labelColor=111">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-white?style=flat-square&logo=react&logoColor=61dafb&labelColor=111">
@@ -33,8 +33,8 @@ Subscription studios like Higgsfield and Magnific bundle many models behind one 
 their own credits. Greyffin Studio gives you the same kind of studio, but **you choose where the
 compute comes from**:
 
-- **One studio, every model.** Generate images and videos with 52 models from ByteDance, Google,
-  OpenAI, Kuaishou, Alibaba, MiniMax, xAI, Runway, Luma and more, all from one prompt box.
+- **One studio, every model.** Generate images and videos with 57 models from ByteDance, Google,
+  OpenAI, Meta, Kuaishou, Alibaba, MiniMax, xAI, Runway, Luma and more, all from one prompt box.
 - **Your keys, your bill.** Paste an API key from fal.ai, Kie.ai, Replicate, BytePlus or any of
   18 providers. You pay the provider's own price, with no middleman in between.
 - **Switch providers in one click.** When a model is offered by several of your providers, the
@@ -46,7 +46,7 @@ compute comes from**:
 
 | | |
 |---|---|
-| **Every model, one picker** | Search 14 image and 38 video models. Each shows what it accepts, its top resolution and which of your providers can run it. |
+| **Every model, one picker** | Search 16 image and 41 video models. Each shows what it accepts, its top resolution and which of your providers can run it. |
 | **Frames and references** | Start and end frames, up to 14 reference images, and video or audio references. The composer only offers the inputs the chosen model accepts. |
 | **Built for video** | Aspect ratio, resolution, duration and audio controls for each model. Up to 4 takes per press, rendering in the background while you keep working. |
 | **Provider routing** | When a model is offered by several of your providers, the **via** pill picks which one runs it. |

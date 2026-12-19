@@ -57,6 +57,12 @@ const seedance = (resolutions: string[], max: number): Fields => ({
   generateAudio: flag(true),
 });
 
+const MUSE_VIDEO: Fields = {
+  aspectRatio: enumOf(CINEMA),
+  resolution: enumOf(["720p"]),
+  duration: range(4, 30, 5),
+};
+
 const kling3: Fields = {
   aspectRatio: enumOf(WIDE),
   duration: range(3, 15, 5),
@@ -166,6 +172,10 @@ export const MODELS: readonly ModelEntry[] = [
     resolution: enumOf(["1080p"]),
     duration: range(4, 10, 5),
   }),
+  // Meta Muse Video 2: 720p with sound (always on), 4-30 s. Edit takes up to 5 clips; Extend continues one clip.
+  video("muse-video-2", "Muse Video 2", { start: 1, reference: 20, audio: 5 }, MUSE_VIDEO),
+  video("muse-video-2-edit", "Muse Video 2 Edit", { video: 5, reference: 20, audio: 5 }, MUSE_VIDEO),
+  video("muse-video-2-extend", "Muse Video 2 Extend", { video: 1, reference: 20, audio: 5 }, MUSE_VIDEO),
   video("happywan", "HappyWan", { start: 1 }, {
     aspectRatio: enumOf(["16:9", "9:16", "1:1"]),
     resolution: enumOf(["480p", "720p", "1080p"], "720p"),
@@ -185,6 +195,8 @@ export const MODELS: readonly ModelEntry[] = [
   image("gpt-image-2", "GPT Image 2", 16, { resolution: enumOf(["1k", "2k", "4k"]) }),
   image("seedream-5", "Seedream 5 Pro", 10, { resolution: enumOf(["2k"]) }),
   image("seedream-4.5", "Seedream 4.5", 14, { resolution: enumOf(["2k", "4k"]) }),
+  image("muse-image-2", "Muse Image 2", 10),
+  image("muse-image", "Muse Image", 10),
   image("flux-2", "Flux 2 Pro", 8),
   image("grok-imagine-2", "Grok Imagine 2.0", 5),
   image("ideogram-4", "Ideogram 4.0", 5),

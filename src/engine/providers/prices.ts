@@ -16,6 +16,7 @@ export const CLIP_PRICE: Record<string, Record<string, number>> = {
   "wan-3-prime": { wavespeed: 0.63 },
   "kling-3-std": { kie: 0.57, fal: 0.63 },
   "kling-3-pro": { kie: 0.76, fal: 0.84 },
+  "muse-video-2": { fal: 0.4, openrouter: 0.4 },
 };
 
 /** Sorts provider ids cheapest first for a model; ids without a known price keep their order, after the priced ones. */

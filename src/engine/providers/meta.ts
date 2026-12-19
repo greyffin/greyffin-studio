@@ -54,6 +54,7 @@ const KIE_KLING3: Record<string, string> = {
 };
 
 const WAN3_FAL = { start: "start_image_url", reference: "reference_image_urls", video: "reference_video_urls", audio: "reference_audio_urls", duration: "duration|int", generateAudio: "audio" };
+const MUSE_FAL = { reference: "reference_image_urls", audio: "reference_audio_urls", duration: "duration|int", generateAudio: "" };
 const KLING_REPLICATE = { start: "start_image", end: "end_image", sound: "generate_audio", resolution: "" };
 
 export const PROVIDERS: ProviderMeta[] = [
@@ -92,6 +93,12 @@ export const PROVIDERS: ProviderMeta[] = [
       "seedream-5": r("bytedance/seedream/v5/pro/text-to-image", { ref: "bytedance/seedream/v5/pro/edit", settings: { aspectRatio: null, resolution: null } }),
       "flux-2": r("fal-ai/flux-2-pro", { ref: "fal-ai/flux-2-pro/edit", settings: { aspectRatio: null, resolution: null } }),
       "z-image-turbo": r("fal-ai/z-image/turbo", { roles: {}, settings: { aspectRatio: null, resolution: null } }),
+      // Meta Muse (read from fal's model pages, 2026-12-19). The reference endpoint takes no start frame.
+      "muse-video-2": r("meta/muse-video-2/text-to-video", { image: "meta/muse-video-2/image-to-video", ref: "meta/muse-video-2/reference-to-video", fields: MUSE_FAL }),
+      // Without an aspect ratio, edit and extend keep the input clip's shape.
+      "muse-video-2-edit": r("meta/muse-video-2/video-to-video", { fields: { ...MUSE_FAL, video: "video_urls", aspectRatio: "" }, settings: { aspectRatio: null }, limits: { required: ["video"] } }),
+      "muse-video-2-extend": r("meta/muse-video-2/continue-video", { fields: { ...MUSE_FAL, video: "video_url|first", aspectRatio: "" }, settings: { aspectRatio: null }, limits: { required: ["video"] } }),
+      "muse-image-2": r("meta/muse-image-2", { ref: "meta/muse-image-2/edit", fields: { resolution: "" }, settings: { resolution: null } }),
     },
   },
   {
@@ -343,6 +350,10 @@ export const PROVIDERS: ProviderMeta[] = [
       "gpt-image-2": r("openai/gpt-image-2"),
       "seedream-4.5": r("bytedance-seed/seedream-4.5"),
       "flux-2": r("black-forest-labs/flux.2-pro"),
+      // Muse Video 2 here takes reference images only (no frame or audio fields documented); sound is always on.
+      "muse-video-2": r("meta/muse-video-2", { roles: { reference: 20 } }),
+      "muse-image-2": r("meta/muse-image-2", { roles: { reference: 10 } }),
+      "muse-image": r("meta/muse-image", { roles: { reference: 10 }, fields: { resolution: "" }, settings: { resolution: null } }),
     },
   },
   {
