@@ -244,7 +244,17 @@ export const PROVIDERS: ProviderMeta[] = [
       "wan-3": r("alibaba/wan-3.0/text-to-video", { image: "alibaba/wan-3.0/image-to-video", ref: "alibaba/wan-3.0/reference-to-video" }),
       "wan-3-prime": r("alibaba/wan-3.0-prime/text-to-video", { image: "alibaba/wan-3.0-prime/image-to-video", ref: "alibaba/wan-3.0-prime/reference-to-video" }),
       "wan-2.7": r("alibaba/wan-2.7/text-to-video", { image: "alibaba/wan-2.7/image-to-video", fields: { aspectRatio: "" } }),
-      "magi-2": r("sand-ai/magi-2/text-to-video", { image: "sand-ai/magi-2/image-to-video", fields: { resolution: "" } }),
+      "magi-2": r("sand-ai/magi-2/text-to-video", {
+        image: "sand-ai/magi-2/image-to-video",
+        ref: "sand-ai/magi-2/reference-to-video",
+        // WaveSpeed's MAGI-2: start/last frame, or up to 10 images, 5 videos and 5 audio clips as references; 4–30 s; always 1080p.
+        roles: { start: 1, end: 1, reference: 10, video: 5, audio: 5 },
+        fields: { resolution: "", reference: "images", video: "videos", audio: "audios" },
+        settings: {
+          aspectRatio: { type: "enum", values: ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"], default: "16:9" },
+          duration: { type: "range", min: 4, max: 30, default: 5 },
+        },
+      }),
       "minimax-h3": r("minimax/h3/text-to-video", { image: "minimax/h3/image-to-video", ref: "minimax/h3/reference-to-video", settings: { resolution: { type: "enum", values: ["768p", "2k"], default: "768p" } } }),
       "ray-3.2": r("luma/ray-3.2/text-to-video", { image: "luma/ray-3.2/image-to-video", fields: { aspectRatio: "size", generateAudio: "" }, roles: { start: 1, end: 1 } }),
       "grok-imagine-video-1.5": r("x-ai/grok-imagine-video-v1.5/text-to-video", { image: "x-ai/grok-imagine-video-v1.5/image-to-video", roles: { start: 1 } }),
