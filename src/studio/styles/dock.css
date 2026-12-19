@@ -374,20 +374,24 @@
 }
 .gs-go-arrow { display: none; align-items: center; }
 .gs-go-text { position: relative; }
-.gs-go-keys {
+/* what this run will cost, as the provider quoted it */
+.gs-go-price {
   position: relative;
   display: flex;
   align-items: center;
   height: 20px;
-  padding: 0 6px;
+  padding: 0 7px;
   border-radius: 6px;
   color: inherit;
   background: rgb(0 0 0 / 16%);
-  font-size: 11.5px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
-  letter-spacing: 0.02em;
-  opacity: 0.68;
+  letter-spacing: 0;
+  transition: opacity 200ms ease;
 }
+.gs-go-price[data-loading="true"] { opacity: 0.5; }
 
 /* moving light band while generating */
 .gs-go-shimmer {
@@ -435,7 +439,6 @@
   .gs-go-slot { width: 100%; margin-left: 0; }
   .gs-go { width: 100%; height: 44px; }
   .gs-go-arrow { display: flex; }
-  .gs-go-keys { display: none; }
 }
 
 @media (prefers-reduced-motion) {

@@ -3,7 +3,108 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 
 import { type GalleryView, VIEW_LABELS, VIEWS } from "./data";
+import { pickProvider } from "@/engine/routing";
+import { useActive, useConnections } from "@/engine/stores";
+
 import { ImageIcon, VideoIcon, AssetsIcon, HeartIcon, KeyIcon } from "./icons";
+import { dollars, rupees, useBalances } from "./money";
+
+/** Below this many dollars the amount turns amber. */
+const LOW_BALANCE_USD = 1;
+
+/** One connected account's balance; flashes when the value changes after a run. */
+function BalanceAmount({ name, amount, unit }: { name: string; amount: number; unit: "USD" | "credits" }) {
+  const shown = unit === "USD" ? dollars(amount) : `${Math.floor(amount).toLocaleString("en-IN")} credits`;
+  const [changed, setChanged] = useState(false);
+  const last = useRef(amount);
+  useEffect(() => {
+    if (last.current === amount) return;
+    last.current = amount;
+    setChanged(true);
+    const timer = window.setTimeout(() => setChanged(false), 1600);
+    return () => window.clearTimeout(timer);
+  }, [amount]);
+  const tip = `${name} balance: ${shown}${unit === "USD" ? ` (≈ ${rupees(amount)})` : ""}. Updates after every run.`;
+  return (
+    <span className="gs-bal" data-low={unit === "USD" && amount < LOW_BALANCE_USD} data-changed={changed} title={tip} aria-label={tip}>
+      <span className="gs-bal-name">{name}</span>
+      <span className="gs-bal-amount">{shown}</span>
+    </span>
+  );
+}
+
+type KnownBalance = { id: string; name: string; amount: number; unit: "USD" | "credits" };
+
+/**
+ * Live balances. The chip shows the account the selected model will run on (so the number that
+ * drops is the one you watch); with more accounts connected, "+N" opens a list of every account.
+ */
+function Balances() {
+  const connections = useConnections((state) => state.list);
+  const modelId = useActive((state) => state.model);
+  const preferred = useActive((state) => state.via[modelId]);
+  const rows = useBalances(connections.map(({ id }) => id).join(","));
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: PointerEvent) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: globalThis.KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+
+  const known = (rows ?? []).filter((row): row is KnownBalance => "amount" in row);
+  if (known.length === 0) return null;
+  const using = pickProvider(modelId, connections.map(({ id }) => id), preferred);
+  const main = known.find((row) => row.id === using) ?? known[0]!;
+  const others = (rows ?? []).filter((row) => row.id !== main.id);
+
+  return (
+    <div className="gs-bal-wrap" ref={box}>
+      <BalanceAmount name={main.name} amount={main.amount} unit={main.unit} />
+      {others.length > 0 && (
+        <button
+          type="button"
+          className="gs-bal-more"
+          aria-expanded={open}
+          aria-label={`Show all ${others.length + 1} account balances`}
+          onClick={() => setOpen((now) => !now)}
+        >
+          +{others.length}
+        </button>
+      )}
+      {open && (
+        <div className="gs-bal-menu" role="dialog" aria-label="Account balances">
+          {[main, ...others].map((row) => (
+            <div key={row.id} className="gs-bal-row" data-active={row.id === using}>
+              <span className="gs-bal-row-name">
+                {row.name}
+                {row.id === using && <span className="gs-bal-row-tag">this model</span>}
+              </span>
+              <span className="gs-bal-row-amount">
+                {"amount" in row
+                  ? row.unit === "USD"
+                    ? `${dollars(row.amount)} · ≈ ${rupees(row.amount)}`
+                    : `${Math.floor(row.amount).toLocaleString("en-IN")} credits`
+                  : "can't read"}
+              </span>
+            </div>
+          ))}
+          <p className="gs-bal-note">Read from each provider. Updates after every run and every 30 s.</p>
+        </div>
+      )}
+      <span className="gs-bal-sep" aria-hidden />
+    </div>
+  );
+}
 
 const SCOPE_ICON: Record<GalleryView, ReactNode> = {
   image: <ImageIcon />,
@@ -141,6 +242,7 @@ export function Topbar({
       </div>
 
       <div className="gs-hud-pill gs-hud-enter">
+        <Balances />
         <button
           type="button"
           className="gs-conn"

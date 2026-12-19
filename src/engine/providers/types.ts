@@ -84,8 +84,17 @@ export type ProviderMeta = {
   models: Record<string, Route>;
 };
 
+/** What a run will cost, as the provider itself quotes it. */
+export type PriceQuote = { amount: number; currency: "USD" };
+/** Money or credits left on the account behind a key. */
+export type AccountBalance = { amount: number; unit: "USD" | "credits" };
+
 export type Adapter = {
   submit(ctx: Ctx, job: JobInput): Promise<unknown>;
+  /** Asks the provider what this exact job would cost, without running it (free). */
+  price?(ctx: Ctx, job: JobInput): Promise<PriceQuote>;
+  /** Reads what is left on the account (free). */
+  balance?(ctx: Ctx): Promise<AccountBalance>;
   poll(ctx: Ctx, ref: unknown): Promise<JobUpdate>;
   upload?(ctx: Ctx, file: Blob): Promise<string>;
   outputHeaders?(ctx: Ctx): Record<string, string>;

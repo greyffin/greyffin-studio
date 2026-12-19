@@ -35,6 +35,20 @@ async function hostPublicly(file: Blob, preferred: string): Promise<string> {
   );
 }
 
+/** Public links already made for local files, so a price check and the run that follows upload once. */
+const hosted = new Map<string, { at: number; link: Promise<string> }>();
+const HOSTED_FOR_MS = 6 * 60 * 60 * 1000;
+
+function hostOnce(url: string, providerId: string, read: () => Promise<Blob>): Promise<string> {
+  const key = `${providerId}\n${url}`;
+  const kept = hosted.get(key);
+  if (kept && Date.now() - kept.at < HOSTED_FOR_MS) return kept.link;
+  const link = read().then((blob) => hostPublicly(blob, providerId));
+  link.catch(() => hosted.delete(key));
+  hosted.set(key, { at: Date.now(), link });
+  return link;
+}
+
 function inputFile(url: string, providerId: string): InputFile {
   let cached: Promise<Blob> | null = null;
   const read = () => (cached ??= readAny(url));
@@ -50,7 +64,7 @@ function inputFile(url: string, providerId: string): InputFile {
     },
     async publicUrl() {
       if (/^https?:\/\//.test(url)) return url;
-      return hostPublicly(await read(), providerId);
+      return hostOnce(url, providerId, read);
     },
   };
 }
@@ -60,7 +74,8 @@ function pick(plane: GenerationPlane, role: MediaRole, max: number | undefined, 
   return items.slice(0, max ?? 0).map((item) => inputFile(item.url, providerId));
 }
 
-export async function submit(plane: GenerationPlane): Promise<string> {
+/** Turns a composer snapshot into the job an adapter receives, checked against the provider's input rules. */
+async function prepare(plane: GenerationPlane) {
   const providerId = plane.provider;
   if (!providerId) throw new Error("Choose a provider for this model");
   const { adapter, meta } = adapterFor(providerId);
@@ -80,8 +95,43 @@ export async function submit(plane: GenerationPlane): Promise<string> {
     settings: parseSettings(model, plane.settings ?? {}),
   };
   checkInputs(route, job, `${model.label} on ${meta.name}`);
+  return { providerId, adapter, meta, creds, job };
+}
+
+export async function submit(plane: GenerationPlane): Promise<string> {
+  const { providerId, adapter, creds, job } = await prepare(plane);
   const ref = await adapter.submit({ creds }, job);
   return encodeJob({ p: providerId, r: ref });
+}
+
+export type Quote = { amount: number; currency: "USD"; provider: string } | { unavailable: string; provider?: string };
+
+/** The provider's own price for one request of this plane. Nothing is generated or charged. */
+export async function quote(plane: GenerationPlane): Promise<Quote> {
+  const { adapter, meta, creds, job } = await prepare(plane);
+  if (!adapter.price) return { unavailable: `${meta.name} has no price API`, provider: meta.name };
+  // Prices never depend on the wording, and some providers refuse an empty prompt.
+  const priced = await adapter.price({ creds }, { ...job, prompt: job.prompt || "price check" });
+  return { ...priced, provider: meta.name };
+}
+
+export type BalanceRow = { id: string; name: string; amount: number; unit: "USD" | "credits" } | { id: string; name: string; error: string };
+
+/** What is left on every connected account whose provider can report it. */
+export async function balances(): Promise<BalanceRow[]> {
+  const ring = await readKeyRing();
+  const rows = Object.keys(ring).flatMap((id) => {
+    const adapter = ADAPTERS[id];
+    const meta = providerMeta(id);
+    if (!adapter?.balance || !meta) return [];
+    return [
+      adapter.balance({ creds: ring[id]! }).then(
+        (left): BalanceRow => ({ id, name: meta.name, ...left }),
+        (caught: unknown): BalanceRow => ({ id, name: meta.name, error: caught instanceof Error ? caught.message : String(caught) }),
+      ),
+    ];
+  });
+  return Promise.all(rows);
 }
 
 function failureFrom(update: JobUpdate): string | undefined {

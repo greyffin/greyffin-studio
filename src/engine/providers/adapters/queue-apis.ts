@@ -719,35 +719,61 @@ export const runware: Adapter = {
 
 const WAVESPEED = "https://api.wavespeed.ai/api/v3";
 
+/** The endpoint and body a WaveSpeed run sends; the price check sends the same pair. */
+async function wavespeedRequest(job: JobInput): Promise<{ path: string; body: Record<string, unknown> }> {
+  const image = job.model.surface === "image";
+  const body = await buildBody(
+    job,
+    job.route,
+    image
+      ? { prompt: "prompt", reference: "images", aspectRatio: "aspect_ratio", resolution: "resolution" }
+      : {
+          prompt: "prompt",
+          start: "image",
+          end: "last_image",
+          reference: "reference_images",
+          video: "reference_videos",
+          audio: "reference_audios",
+          aspectRatio: "aspect_ratio",
+          resolution: "resolution",
+          duration: "duration|int",
+          generateAudio: "generate_audio",
+        },
+  );
+  if (job.start && !image) delete body.aspect_ratio;
+  return { path: pickId(job.route, job), body };
+}
+
+/** USD from a price field that may arrive as a number or a decimal string. */
+function usd(value: unknown, who: string): number {
+  const amount = Number(value);
+  if (value === null || value === undefined || value === "" || !Number.isFinite(amount)) throw new Error(`${who} sent no price`);
+  return amount;
+}
+
 export const wavespeed: Adapter = {
   async submit(ctx, job) {
-    const image = job.model.surface === "image";
-    const body = await buildBody(
-      job,
-      job.route,
-      image
-        ? { prompt: "prompt", reference: "images", aspectRatio: "aspect_ratio", resolution: "resolution" }
-        : {
-            prompt: "prompt",
-            start: "image",
-            end: "last_image",
-            reference: "reference_images",
-            video: "reference_videos",
-            audio: "reference_audios",
-            aspectRatio: "aspect_ratio",
-            resolution: "resolution",
-            duration: "duration|int",
-            generateAudio: "generate_audio",
-          },
-    );
-    if (job.start && !image) delete body.aspect_ratio;
-    const data = await http("WaveSpeed", `${WAVESPEED}/${pickId(job.route, job)}`, {
+    const { path, body } = await wavespeedRequest(job);
+    const data = await http("WaveSpeed", `${WAVESPEED}/${path}`, {
       headers: bearer(ctx.creds.key),
       body,
     });
     const id = get(data, "data.id");
     if (typeof id !== "string") throw new Error(`WaveSpeed: ${String(data.message ?? "no prediction id returned")}`);
     return { id, kind: kindOf(job.model.surface) } satisfies Ref;
+  },
+  // POST /model/price runs the same pricing formula WaveSpeed applies at submit; the discounted price is what is charged.
+  async price(ctx, job) {
+    const { path, body } = await wavespeedRequest(job);
+    const data = await http("WaveSpeed", `${WAVESPEED}/model/price`, {
+      headers: bearer(ctx.creds.key),
+      body: { model_id: path, input: body },
+    });
+    return { amount: usd(get(data, "data.discounted_price") ?? get(data, "data.price"), "WaveSpeed"), currency: "USD" };
+  },
+  async balance(ctx) {
+    const data = await http("WaveSpeed", `${WAVESPEED}/balance`, { headers: bearer(ctx.creds.key) });
+    return { amount: usd(get(data, "data.balance"), "WaveSpeed"), unit: "USD" };
   },
   async poll(ctx, ref) {
     const { id, kind } = ref as Ref;
@@ -780,28 +806,33 @@ type FalRef = Ref & { status: string; result: string };
 
 const falAuth = (key: string) => ({ Authorization: `Key ${key}` });
 
+/** The endpoint and body a fal run sends; the price check sends the same pair. */
+async function falRequest(job: JobInput): Promise<{ id: string; body: Record<string, unknown> }> {
+  const image = job.model.surface === "image";
+  const body = await buildBody(
+    job,
+    job.route,
+    image
+      ? { prompt: "prompt", reference: "image_urls", aspectRatio: "aspect_ratio", resolution: "resolution", batchSize: "num_images|int" }
+      : {
+          prompt: "prompt",
+          start: "image_url",
+          end: "end_image_url",
+          reference: "image_urls",
+          video: "video_urls",
+          audio: "audio_urls",
+          aspectRatio: "aspect_ratio",
+          resolution: "resolution",
+          duration: "duration|str",
+          generateAudio: "generate_audio",
+        },
+  );
+  return { id: pickId(job.route, job), body };
+}
+
 export const fal: Adapter = {
   async submit(ctx, job) {
-    const image = job.model.surface === "image";
-    const body = await buildBody(
-      job,
-      job.route,
-      image
-        ? { prompt: "prompt", reference: "image_urls", aspectRatio: "aspect_ratio", resolution: "resolution", batchSize: "num_images|int" }
-        : {
-            prompt: "prompt",
-            start: "image_url",
-            end: "end_image_url",
-            reference: "image_urls",
-            video: "video_urls",
-            audio: "audio_urls",
-            aspectRatio: "aspect_ratio",
-            resolution: "resolution",
-            duration: "duration|str",
-            generateAudio: "generate_audio",
-          },
-    );
-    const id = pickId(job.route, job);
+    const { id, body } = await falRequest(job);
     const data = await http("fal", `https://queue.fal.run/${id}`, { headers: falAuth(ctx.creds.key), body });
     const request = String(data.request_id ?? "");
     if (!request) throw new Error("fal: no request id returned");
@@ -813,6 +844,18 @@ export const fal: Adapter = {
       status: typeof data.status_url === "string" ? data.status_url : `${base}/status`,
       result: typeof data.response_url === "string" ? data.response_url : base,
     } satisfies FalRef;
+  },
+  // fal's estimate API prices the exact request at this account's own rates; estimating is never billed.
+  async price(ctx, job) {
+    const { id, body } = await falRequest(job);
+    const data = await http("fal", "https://api.fal.ai/v1/models/pricing/estimate?expand=account_pricing", {
+      headers: falAuth(ctx.creds.key),
+      body: { items: [{ endpoint_id: id, input: body }] },
+    });
+    const item = (data.items as Record<string, unknown>[] | undefined)?.[0];
+    const problem = get(item, "error.type") ?? (data.confidence === "unavailable" ? "estimate_unavailable" : undefined);
+    if (problem) throw new Error(problem === "not_supported" ? "fal can't price this model in advance" : `fal could not price this run (${String(problem)})`);
+    return { amount: usd(data.cost_total, "fal"), currency: "USD" };
   },
   async poll(ctx, ref) {
     const { kind, status, result } = ref as FalRef;
@@ -889,4 +932,43 @@ export const replicate: Adapter = {
     if (!res.ok || !data.urls?.get) throw new Error(`Replicate upload failed${data.detail ? `: ${data.detail}` : ""}`);
     return data.urls.get;
   },
+};
+
+/* ---------- account balances (free reads; documented endpoints only, 2026-12-19) ---------- */
+
+/** A number field from a balance reply, or an error naming the provider. */
+function amountAt(data: unknown, path: string, who: string): number {
+  const value = Number(get(data, path));
+  if (!Number.isFinite(value)) throw new Error(`${who} sent no balance`);
+  return value;
+}
+
+// GET /v1/account/billing?expand=credits — needs a key with billing read access.
+fal.balance = async (ctx) => {
+  const data = await http("fal", "https://api.fal.ai/v1/account/billing?expand=credits", { headers: falAuth(ctx.creds.key) });
+  return { amount: amountAt(data, "credits.current_balance", "fal"), unit: "USD" };
+};
+
+// GET /chat/credit — Kie answers HTTP 200 with its own code; the balance is in credits.
+kieAdapter.balance = async (ctx) => {
+  const data = await http("Kie", `${KIE}/chat/credit`, { headers: bearer(ctx.creds.key) });
+  if (data.code !== undefined && Number(data.code) !== 200) throw new Error(`Kie: ${String(data.msg ?? data.code)}`);
+  return { amount: amountAt(data, "data", "Kie"), unit: "credits" };
+};
+
+// accountManagement / getDetails — USD.
+runware.balance = async (ctx) => {
+  const data = await http("Runware", RUNWARE, {
+    headers: bearer(ctx.creds.key),
+    body: [{ taskType: "accountManagement", taskUUID: crypto.randomUUID(), operation: "getDetails" }],
+  });
+  if (Array.isArray(data.errors) && data.errors.length) throw new Error(`Runware: ${String(get(data, "errors.0.message"))}`);
+  return { amount: amountAt(data, "data.0.balance", "Runware"), unit: "USD" };
+};
+
+// GET /credits — what was bought minus what was used.
+openrouter.balance = async (ctx) => {
+  const data = await http("OpenRouter", `${OPENROUTER}/credits`, { headers: bearer(ctx.creds.key) });
+  const left = amountAt(data, "data.total_credits", "OpenRouter") - amountAt(data, "data.total_usage", "OpenRouter");
+  return { amount: Math.max(0, left), unit: "USD" };
 };

@@ -21,6 +21,7 @@ import {
   type ActiveRun,
   type RunTemplate,
 } from "./run-records";
+import { refreshBalance } from "./money";
 
 /** How long a freshly delivered card keeps its arrival animation flag. */
 const FRESH_MS = 900;
@@ -86,6 +87,7 @@ export function useRunFlow({ commit, setError, openProviders, feedRef }: FlowDep
         if (!mounted.current) return;
         const rows = settledRows(requestId, template, status);
         commit((list) => replaceRequest(list, requestId, rows));
+        refreshBalance();
         flash(rows.filter(({ status: state }) => state === "completed").map(({ id }) => id));
         if (rows.some(({ status: state }) => state === "failed")) {
           const why = rows[0]?.error ?? "the platform reported a failure";
@@ -176,6 +178,7 @@ export function useRunFlow({ commit, setError, openProviders, feedRef }: FlowDep
     const send = async (ids: string[]) => {
       try {
         const { requestId } = await submitGeneration(request);
+        refreshBalance();
         commit((list) => [...placeholderRows(requestId, ids.length, template), ...list]);
         unqueue(ids);
         await follow(requestId, template, ids.length);

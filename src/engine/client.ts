@@ -42,3 +42,14 @@ export async function getGenerationStatuses(requestIds: string[]): Promise<Statu
   const answer = await studioApi<{ results: StatusResult[] }>("/api/status", "POST", { requestIds });
   return answer.results;
 }
+
+/** The provider's price for one request of a plane, or why there is none. */
+export type QuoteResult = { amount: number; currency: "USD"; provider: string } | { unavailable: string; provider?: string };
+
+export const fetchQuote = (plane: GenerationPlane) => studioApi<QuoteResult>("/api/quote", "POST", plane);
+
+export type BalanceRow = { id: string; name: string; amount: number; unit: "USD" | "credits" } | { id: string; name: string; error: string };
+
+export async function fetchBalances(): Promise<BalanceRow[]> {
+  return (await studioApi<{ balances: BalanceRow[] }>("/api/balance")).balances;
+}

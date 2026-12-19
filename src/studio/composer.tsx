@@ -6,13 +6,25 @@ import { parseSettings } from "@/engine/catalog";
 import type { ModelEntry, Surface } from "@/engine/catalog";
 import { providerMeta } from "@/engine/providers/meta";
 import { providersFor } from "@/engine/routing";
-import { MAX_BATCH, useActive, useConnections, useImagePrompt, useSettings, useVideoPrompt } from "@/engine/stores";
+import { fetchQuote, type QuoteResult } from "@/engine/client";
+import { assemblePlane } from "@/engine/plane";
+import {
+  MAX_BATCH,
+  useActive,
+  useConnections,
+  useImageMedia,
+  useImagePrompt,
+  useSettings,
+  useVideoMedia,
+  useVideoPrompt,
+} from "@/engine/stores";
 
 import { AssetPicker } from "./asset-picker";
 import { countSetting, PROMPT_PLACEHOLDERS as PLACEHOLDER_BY_SURFACE } from "./data";
 import type { RunRecord } from "./history";
 import { ArrowUpIcon, CaretDownIcon, CheckIcon, CloseIcon, MinusIcon, PlusIcon, WarningIcon } from "./icons";
 import { useMediaTray, MediaStrip } from "./media-tray";
+import { dollars, rupees } from "./money";
 import { ModelIcon as ModelGlyph } from "./model-icon";
 import { ModelPicker as ModelMenu } from "./model-picker";
 import { ProviderLogo } from "./providers-dialog";
@@ -109,6 +121,34 @@ function useSubmitHint(): string | null {
   return hint;
 }
 
+/**
+ * The provider's own price for one request of what the composer holds now, re-asked (after a short pause)
+ * whenever the model, provider, settings or attachments change. The prompt text never changes a price,
+ * so typing does not re-ask. Null while the first answer is on its way.
+ */
+function useQuote(surface: Surface, modelId: string, providerId: string | null, settings: unknown): { quote: QuoteResult | null; loading: boolean } {
+  const attached = (surface === "image" ? useImageMedia : useVideoMedia)((state) => state.items);
+  const key = JSON.stringify([modelId, providerId, settings, attached.map(({ role, url }) => [role, url])]);
+  const [state, setState] = useState<{ key: string; quote: QuoteResult } | null>(null);
+  useEffect(() => {
+    if (!providerId) return;
+    let stale = false;
+    const timer = window.setTimeout(() => {
+      fetchQuote({ ...assemblePlane(), prompt: { text: "" } })
+        .catch((caught: unknown): QuoteResult => ({ unavailable: caught instanceof Error ? caught.message : String(caught) }))
+        .then((quote) => {
+          if (!stale) setState({ key, quote });
+        });
+    }, 450);
+    return () => {
+      stale = true;
+      window.clearTimeout(timer);
+    };
+  }, [key, providerId]);
+  if (!providerId) return { quote: null, loading: false };
+  return { quote: state?.quote ?? null, loading: state?.key !== key };
+}
+
 interface ComposerProps {
   surface: Surface;
   model: ModelEntry;
@@ -193,7 +233,20 @@ export function Composer(props: ComposerProps) {
   const empty = draft.text.trim().length === 0;
   const addLabel = inputs.allFull ? "Change the inputs" : "Add an input";
   const runLabel = takes > 1 ? `Generate ${takes} takes` : "Generate";
-  const runTip = empty ? "Write a prompt first" : `${runLabel} · ${hint ?? "⌘↵"}`;
+
+  // A model with its own count setting prices every take in its one request; otherwise each take is a request.
+  const { quote, loading: pricing } = useQuote(surface, model.id, providerId, values);
+  const total = quote && "amount" in quote ? quote.amount * (countDial ? 1 : takes) : null;
+  const priceText = total === null ? null : dollars(total);
+  const priceTip =
+    quote && "amount" in quote
+      ? `${priceText} (≈ ${rupees(total!)}) on ${quote.provider}${!countDial && takes > 1 ? ` · ${dollars(quote.amount)} per take` : ""}`
+      : quote
+        ? `Price not available: ${quote.unavailable.replace(/^[^:]*:\s*/, "")}`
+        : providerId
+          ? "Checking the price…"
+          : null;
+  const runTip = empty ? "Write a prompt first" : [runLabel, priceTip, hint ?? "⌘↵"].filter(Boolean).join(" · ");
   const floatAt = { "--gs-float-x": `${spot.x}px`, "--gs-float-y": `${spot.y}px` } as CSSProperties;
 
   const onPromptKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -335,7 +388,7 @@ export function Composer(props: ComposerProps) {
                   className="gs-go"
                   disabled={empty}
                   data-busy={generating}
-                  aria-label={runLabel}
+                  aria-label={priceText ? `${runLabel}, costs ${priceText}` : runLabel}
                   onClick={onGenerate}
                 >
                   {generating && <span className="gs-go-shimmer" aria-hidden />}
@@ -343,7 +396,11 @@ export function Composer(props: ComposerProps) {
                     <ArrowUpIcon size={15} />
                   </span>
                   <span className="gs-go-text">Generate</span>
-                  {hint && <kbd className="gs-go-keys">{hint}</kbd>}
+                  {(priceText || pricing) && (
+                    <span className="gs-go-price" data-loading={pricing}>
+                      {priceText ?? "$ …"}
+                    </span>
+                  )}
                 </button>
               </span>
             </div>
