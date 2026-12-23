@@ -26,7 +26,18 @@ export type RunRecord = {
   error?: string;
   favorite?: boolean;
   settings?: { [dial: string]: unknown };
+  /** What this one output cost, from the provider's own price quote taken when the run was sent. */
+  cost?: RunCost;
 };
+
+/** Price of one output: its share of the request's quoted price, in US dollars. */
+export type RunCost = { usd: number; provider: string };
+
+/** The stored cost of a record, or null when it has none (older runs, or the provider gave no price). */
+export function costOf(record: RunRecord): RunCost | null {
+  const cost = record.cost;
+  return cost && typeof cost.usd === "number" && Number.isFinite(cost.usd) && typeof cost.provider === "string" ? cost : null;
+}
 
 export type RunStatus = RunRecord["status"];
 
@@ -54,7 +65,8 @@ function asRunRecord(value: unknown): RunRecord | null {
     typeof r.createdAt === "number" &&
     optional(r.requestId, "string") &&
     optional(r.favorite, "boolean") &&
-    optional(r.settings, "object");
+    optional(r.settings, "object") &&
+    optional(r.cost, "object");
   return ok ? (value as RunRecord) : null;
 }
 

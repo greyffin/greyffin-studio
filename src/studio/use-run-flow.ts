@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 
 import { getModel } from "@/engine/catalog";
-import { submitGeneration } from "@/engine/client";
+import { fetchQuote, submitGeneration, type QuoteResult } from "@/engine/client";
 import { activeProvider, assemblePlane } from "@/engine/plane";
 import { POLL_DEADLINE_MS, stopWatching, watchRequest } from "@/engine/poll";
 import { providersFor } from "@/engine/routing";
@@ -175,13 +175,26 @@ export function useRunFlow({ commit, setError, openProviders, feedRef }: FlowDep
 
     const unqueue = (ids: string[]) => setQueued((current) => current.filter(({ id }) => !ids.includes(id)));
 
+    // The provider's price for one request, asked alongside the run (the prompt never changes a price).
+    // It never holds up the run: a slow or failed quote just leaves the cards without a cost.
+    const quoting = fetchQuote({ ...request, prompt: { ...request.prompt, text: "" } }).catch(
+      (): QuoteResult => ({ unavailable: "no quote" }),
+    );
+    const costFor = async (takesInRequest: number): Promise<RunTemplate["cost"]> => {
+      const timeout = new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 4000));
+      const quote = await Promise.race([quoting, timeout]);
+      if (!quote || !("amount" in quote) || !Number.isFinite(quote.amount)) return undefined;
+      return { usd: quote.amount / Math.max(1, takesInRequest), provider: quote.provider };
+    };
+
     const send = async (ids: string[]) => {
       try {
         const { requestId } = await submitGeneration(request);
         refreshBalance();
-        commit((list) => [...placeholderRows(requestId, ids.length, template), ...list]);
+        const priced: RunTemplate = { ...template, cost: await costFor(ids.length) };
+        commit((list) => [...placeholderRows(requestId, ids.length, priced), ...list]);
         unqueue(ids);
-        await follow(requestId, template, ids.length);
+        await follow(requestId, priced, ids.length);
       } catch (caught) {
         if (!mounted.current) return;
         const message = errorMessage(caught);

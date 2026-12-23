@@ -5,7 +5,8 @@ import { type AnimationEvent, type CSSProperties, type KeyboardEvent, useCallbac
 
 import { settingValueLabel, settingLabel } from "./data";
 import { saveFile, fileNameFor } from "./download";
-import { type RunRecord, timeAgo } from "./history";
+import { costOf, type RunRecord, timeAgo } from "./history";
+import { exactDollars, rupees } from "./money";
 import { CheckIcon, CloseIcon, CopyIcon, DownloadIcon, HeartIcon, OpenOutIcon, RetryIcon, TrashIcon } from "./icons";
 import { ModelIcon as ModelGlyph } from "./model-icon";
 
@@ -209,6 +210,7 @@ export function Viewer({
   };
   const trash = () => leave(onDelete);
   const dialogLabel = `Run — ${item.modelLabel}`;
+  const cost = costOf(item);
   const CopyGlyph = copied ? CheckIcon : CopyIcon;
   const copyText = copied ? "Copied" : "Copy";
 
@@ -306,6 +308,7 @@ export function Viewer({
                 {detailRows(item).map(([label, value]) => (
                   <DetailRow key={label} label={label} value={value} />
                 ))}
+                {cost && <DetailRow label="Cost" value={`${exactDollars(cost.usd)} · ≈ ${rupees(cost.usd)} · ${cost.provider}`} />}
                 <DetailRow label="Created" value={createdFormat.format(item.createdAt)} />
               </dl>
             </section>

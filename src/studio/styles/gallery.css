@@ -428,6 +428,12 @@
   white-space: nowrap;
   color: var(--scrim-fg);
 }
+.gs-card-fact--cost {
+  border-color: rgb(120 220 160 / 0.28);
+  background: rgb(18 60 38 / 0.72);
+  font-weight: 600;
+  color: #b9f5cf;
+}
 .gs-card-fact--model {
   display: inline-flex;
   align-items: center;

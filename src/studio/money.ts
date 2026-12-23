@@ -13,6 +13,14 @@ export function dollars(amount: number): string {
   return `$${amount.toFixed(places)}`;
 }
 
+/** A run's recorded cost without rounding away fractions of a cent: "$0.025", "$0.32", "$1.20". */
+export function exactDollars(amount: number): string {
+  if (amount >= 1 || amount <= 0) return `$${amount.toFixed(2)}`;
+  const cents = amount.toFixed(2);
+  const fine = String(Number(amount.toFixed(4)));
+  return `$${fine.length > cents.length ? fine : cents}`;
+}
+
 export const rupees = (amount: number) => `₹${Math.round(amount * INR_PER_USD).toLocaleString("en-IN")}`;
 
 /** Fired after a run is sent and after it settles, so the balance re-reads straight away. */

@@ -17,12 +17,12 @@ export type ActiveRun = {
 /** Everything a history row copies from the run that produced it. */
 export type RunTemplate = Pick<
   RunRecord,
-  "surface" | "modelId" | "modelLabel" | "prompt" | "ratio" | "meta" | "badge" | "settings" | "createdAt"
+  "surface" | "modelId" | "modelLabel" | "prompt" | "ratio" | "meta" | "badge" | "settings" | "createdAt" | "cost"
 >;
 
 export function templateOf(record: RunRecord): RunTemplate {
-  const { surface, modelId, modelLabel, prompt, ratio, meta, badge, settings, createdAt } = record;
-  return { surface, modelId, modelLabel, prompt, ratio, meta, badge, settings, createdAt };
+  const { surface, modelId, modelLabel, prompt, ratio, meta, badge, settings, createdAt, cost } = record;
+  return { surface, modelId, modelLabel, prompt, ratio, meta, badge, settings, createdAt, cost };
 }
 
 /** Stable 0–359 hue from an id, used for the placeholder artwork (stored with the row, so must never change). */
@@ -55,6 +55,7 @@ function row(
     badge: template.badge,
     settings: template.settings,
     createdAt: template.createdAt,
+    cost: template.cost,
     art: artFor(template.surface, hueFrom(id), id),
     ...outcome,
   };

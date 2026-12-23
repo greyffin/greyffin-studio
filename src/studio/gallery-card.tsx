@@ -12,7 +12,8 @@ import {
   type RefObject,
 } from "react";
 
-import type { RunRecord } from "./history";
+import { costOf, type RunRecord } from "./history";
+import { exactDollars, rupees } from "./money";
 import { CheckIcon, DownloadIcon, HeartIcon, PlayBadgeIcon, RetryIcon, TrashIcon, WarningIcon } from "./icons";
 import { ModelIcon } from "./model-icon";
 import type { ActiveRun } from "./run-records";
@@ -165,6 +166,7 @@ export const ResultCard = memo(function ResultCard(props: CardProps) {
   const facts: string[] = [];
   if (item.meta) facts.push(...item.meta.split(" · "));
   const badge = item.kind === "video" ? item.badge : undefined;
+  const cost = costOf(item);
   const hitLabel = selecting
     ? `${picked ? "Deselect" : "Select"} run — ${label}`
     : `Open run — ${item.modelLabel}: ${item.prompt}`;
@@ -233,6 +235,15 @@ export const ResultCard = memo(function ResultCard(props: CardProps) {
               {fact}
             </span>
           ))}
+          {cost && (
+            <span
+              className="gs-card-fact gs-card-fact--cost"
+              title={`Cost ${exactDollars(cost.usd)} (≈ ${rupees(cost.usd)}) on ${cost.provider}`}
+              aria-label={`Cost ${exactDollars(cost.usd)}, about ${rupees(cost.usd)}, on ${cost.provider}`}
+            >
+              {exactDollars(cost.usd)}
+            </span>
+          )}
         </span>
       </span>
 
